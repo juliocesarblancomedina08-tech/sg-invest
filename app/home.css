@@ -291,11 +291,14 @@ body {
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  touch-action: pan-x;
 }
 
 .cards-container::-webkit-scrollbar {
   display: none;
 }
+
+/* Tarjetas ilustrativas: no son botones ni enlaces */
 
 .tool-card {
   position: relative;
@@ -305,7 +308,6 @@ body {
   padding: 25px;
   display: flex;
   flex-direction: column;
-  text-decoration: none;
   color: white;
   border: 1px solid rgba(100, 220, 255, 0.28);
   border-radius: 20px;
@@ -314,13 +316,16 @@ body {
   backdrop-filter: blur(16px);
   background: rgba(5, 24, 57, 0.76);
   box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
-  transition: transform 0.25s, border-color 0.25s;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: none;
 }
 
 .tool-card:hover {
-  transform: translateY(-5px);
-  border-color: #00e5d5;
-  box-shadow: 0 15px 40px rgba(0, 210, 220, 0.14);
+  transform: none;
+  border-color: rgba(100, 220, 255, 0.28);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
 }
 
 .trading-card {
@@ -433,6 +438,8 @@ body {
   font-size: 10px;
   line-height: 1.7;
 }
+
+/* Adaptación para teléfonos */
 
 @media (max-width: 600px) {
   .landing {
