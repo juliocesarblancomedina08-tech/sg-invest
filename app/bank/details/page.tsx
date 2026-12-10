@@ -12,7 +12,7 @@ export default function PaymentDetailsPage() {
   const [amount, setAmount] = useState("0.00");
   const [copied, setCopied] = useState(false);
 
-  const demoAddress = "SG-DEMO-WALLET-NO-TRANSFERIR";
+  const walletAddress = "0x67212308Dc647B93d8a15450f70cD8Ff28a02B20";
 
   useEffect(() => {
     async function initialize() {
@@ -46,7 +46,7 @@ export default function PaymentDetailsPage() {
 
   async function copyAddress() {
     try {
-      await navigator.clipboard.writeText(demoAddress);
+      await navigator.clipboard.writeText(walletAddress);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -96,6 +96,7 @@ export default function PaymentDetailsPage() {
   return (
     <main className="page">
       <div className="container">
+
         <header className="header">
           <button
             className="back-button"
@@ -111,22 +112,28 @@ export default function PaymentDetailsPage() {
         </header>
 
         <div className="heading">
-          <span className="eyebrow">SG INVEST · SILVER COIN</span>
+          <span className="eyebrow">
+            SG INVEST · SILVER COIN
+          </span>
+
           <h1>Detalles de pago</h1>
           <p>Resumen de la operación seleccionada.</p>
         </div>
 
         <section className="card">
+
           <div className="section-heading">
             <span className="number">01</span>
+
             <div>
               <h2>RESUMEN DE LA OPERACIÓN</h2>
-              <p>Información de esta demostración</p>
+              <p>Información de la operación</p>
             </div>
           </div>
 
           <div className="amount-box">
             <span>CANTIDAD INDICADA</span>
+
             <h3>{amount} USDT</h3>
 
             <div className="amount-divider" />
@@ -139,10 +146,12 @@ export default function PaymentDetailsPage() {
 
           <div className="method">
             <div className="usdt-icon">₮</div>
+
             <div>
               <strong>USDT (BEP20)</strong>
-              <p>Red seleccionada · Demostración</p>
+              <p>Red seleccionada · BNB Smart Chain</p>
             </div>
+
             <span className="check">✓</span>
           </div>
 
@@ -150,42 +159,51 @@ export default function PaymentDetailsPage() {
 
           <div className="section-heading">
             <span className="number">02</span>
+
             <div>
               <h2>DIRECCIÓN DE LA BILLETERA</h2>
-              <p>Dirección de ejemplo no funcional</p>
+              <p>Dirección para recibir USDT (BEP20)</p>
             </div>
           </div>
 
           <div className="address-box">
-            <span>{demoAddress}</span>
+            <span>{walletAddress}</span>
 
-            <button onClick={copyAddress} className="copy-button">
+            <button
+              onClick={copyAddress}
+              className="copy-button"
+            >
               {copied ? "COPIADO ✓" : "COPIAR"}
             </button>
           </div>
 
           <div className="qr-section">
-            <h3>CÓDIGO QR</h3>
+            <h3>CÓDIGO QR DE PAGO</h3>
 
             <div className="qr-placeholder">
-              <div className="qr-decoration">
-                <div className="qr-center">
-                  <span>SG</span>
-                  <strong>DEMO</strong>
-                </div>
-              </div>
+              <img
+                src="/usdt-bep20-qr.png"
+                alt="QR para recibir USDT por la red BEP20"
+                className="qr-image"
+              />
             </div>
 
             <span className="qr-caption">
-              QR ILUSTRATIVO · NO FUNCIONAL
+              ESCANEA EL CÓDIGO PARA REALIZAR EL PAGO
             </span>
           </div>
 
           <div className="status-box">
             <div className="status-icon">!</div>
+
             <div>
-              <strong>OPERACIÓN DE DEMOSTRACIÓN</strong>
-              <p>No se ha realizado ningún pago ni se ha acreditado saldo.</p>
+              <strong>INFORMACIÓN IMPORTANTE</strong>
+
+              <p>
+                Envía únicamente USDT por la red BNB Smart Chain
+                (BEP20). No envíes otras monedas ni utilices
+                otras redes.
+              </p>
             </div>
           </div>
 
@@ -199,8 +217,10 @@ export default function PaymentDetailsPage() {
           <p className="disclaimer">
             SG INVEST · SILVER COIN (SC)
             <br />
-            Equivalencias y datos exclusivamente ilustrativos.
+            Verifica la dirección y la red antes de realizar
+            cualquier transferencia.
           </p>
+
         </section>
       </div>
 
@@ -456,54 +476,23 @@ export default function PaymentDetailsPage() {
         }
 
         .qr-placeholder {
-          width: 210px;
-          height: 210px;
+          width: 260px;
+          max-width: 100%;
+          min-height: 260px;
           margin: auto;
+          padding: 8px;
+          border: 2px dashed #294565;
+          border-radius: 8px;
+          background: #ffffff;
           display: grid;
           place-items: center;
-          border: 9px solid white;
-          border-radius: 5px;
-          background: #eaf4ff;
         }
 
-        .qr-decoration {
+        .qr-image {
+          display: block;
           width: 100%;
-          height: 100%;
-          display: grid;
-          place-items: center;
-          background:
-            repeating-linear-gradient(
-              45deg,
-              #a7bad0 0px,
-              #a7bad0 5px,
-              #eaf4ff 5px,
-              #eaf4ff 10px
-            );
-        }
-
-        .qr-center {
-          width: 95px;
-          height: 95px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 5px;
-          border: 2px solid #168bd8;
-          border-radius: 12px;
-          background: #071b31;
-          color: white;
-        }
-
-        .qr-center span {
-          font-size: 26px;
-          font-weight: 900;
-          color: #42c4ff;
-        }
-
-        .qr-center strong {
-          font-size: 12px;
-          letter-spacing: 2px;
+          height: auto;
+          object-fit: contain;
         }
 
         .qr-caption {
@@ -579,6 +568,10 @@ export default function PaymentDetailsPage() {
 
           .header {
             margin-bottom: 35px;
+          }
+
+          .address-box {
+            align-items: flex-start;
           }
         }
       `}</style>
