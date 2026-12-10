@@ -12,6 +12,7 @@ export default function ProfilePage() {
   const [username, setUsername] = useState("");
   const [userId, setUserId] = useState("");
   const [createdAt, setCreatedAt] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -36,6 +37,7 @@ export default function ProfilePage() {
         user.email?.split("@")[0] ||
         "Usuario"
       );
+      setAvatarUrl(user.user_metadata?.avatar_url || "");
       setUserId(user.id);
       setCreatedAt(
         new Date(user.created_at).toLocaleDateString("es-ES")
@@ -75,43 +77,49 @@ export default function ProfilePage() {
 
   if (!ready) {
     return (
-      <main style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-        color: "#1762d5",
-        fontWeight: 800,
-        fontFamily: "Arial, Helvetica, sans-serif"
-      }}>
+      <main
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+          color: "#1762d5",
+          fontWeight: 800,
+          fontFamily: "Arial, Helvetica, sans-serif",
+        }}
+      >
         CARGANDO PERFIL...
       </main>
     );
   }
 
   const cardStyle = {
-    background: "#ffffff",
+    background: "linear-gradient(145deg, #ffffff, #f8fbff)",
     border: "1px solid rgba(190,215,250,0.75)",
     borderRadius: 25,
     padding: 24,
     marginTop: 20,
-    boxShadow: "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
+    boxShadow: "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(190,215,250,0.3)",
   } as const;
 
   return (
-    <main style={{
-      minHeight: "100vh",
-      padding: "25px 18px 40px",
-      background: "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-      color: "#102d5c",
-      fontFamily: "Arial, Helvetica, sans-serif",
-      overflow: "hidden",
-    }}>
+    <main
+      style={{
+        minHeight: "100vh",
+        padding: "25px 18px 40px",
+        background:
+          "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+        color: "#102d5c",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        overflow: "hidden",
+      }}
+    >
       <div style={{ maxWidth: 700, margin: "0 auto" }}>
-        
+
         {/* BOTÓN VOLVER AL INICIO */}
         <Link
           href="/dashboard"
+          className="back-btn"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -133,85 +141,169 @@ export default function ProfilePage() {
 
         {/* ENCABEZADO */}
         <header style={{ marginTop: 30, marginBottom: 28 }}>
-          <h1 style={{ fontSize: 32, fontWeight: 900, margin: 0, color: "#092b68", letterSpacing: -1 }}>
+          <h1
+            style={{
+              fontSize: 32,
+              fontWeight: 900,
+              margin: 0,
+              color: "#092b68",
+              letterSpacing: -1,
+            }}
+          >
             Mi perfil
           </h1>
-          <p style={{ color: "#526d94", lineHeight: 1.5, fontSize: 14, margin: "6px 0 0", fontWeight: 500 }}>
+          <p
+            style={{
+              color: "#526d94",
+              lineHeight: 1.5,
+              fontSize: 14,
+              margin: "6px 0 0",
+              fontWeight: 500,
+            }}
+          >
             Administra tu información personal.
           </p>
         </header>
 
-        {/* TARJETA PRINCIPAL (HERO) */}
-        <div style={{
-          position: "relative",
-          borderRadius: 27,
-          padding: "35px 25px",
-          overflow: "hidden",
-          color: "#ffffff",
-          textAlign: "center",
-          background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)",
-          border: "2px solid rgba(105,205,255,0.7)",
-          boxShadow: "0 17px 35px rgba(12,76,174,0.35), inset 0 2px 4px rgba(255,255,255,0.35)",
-        }}>
-          {/* Luz decorativa superior */}
-          <div style={{
-            position: "absolute", width: 300, height: 300, borderRadius: "50%",
-            right: -100, top: -100, background: "radial-gradient(circle, rgba(86,195,255,0.3), transparent 70%)",
-            filter: "blur(10px)", zIndex: 0
-          }} />
+        {/* TARJETA PRINCIPAL */}
+        <div
+          style={{
+            position: "relative",
+            borderRadius: 27,
+            padding: "40px 25px 35px",
+            overflow: "hidden",
+            color: "#ffffff",
+            textAlign: "center",
+            background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)",
+            border: "2px solid rgba(105,205,255,0.7)",
+            boxShadow: "0 17px 35px rgba(12,76,174,0.35), inset 0 2px 4px rgba(255,255,255,0.35)",
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              width: 300,
+              height: 300,
+              borderRadius: "50%",
+              right: -100,
+              top: -100,
+              background: "radial-gradient(circle, rgba(86,195,255,0.3), transparent 70%)",
+              filter: "blur(10px)",
+              zIndex: 0,
+            }}
+          />
 
           <div style={{ position: "relative", zIndex: 1 }}>
-            {/* Avatar con la inicial */}
-            <div style={{
-              width: 85,
-              height: 85,
-              borderRadius: "50%",
-              background: "linear-gradient(135deg, #FFFFFF, #EAF3FF)",
-              color: "#0751d8",
-              display: "grid",
-              placeItems: "center",
-              fontSize: 38,
-              fontWeight: 900,
-              margin: "0 auto 16px",
-              boxShadow: "0 8px 20px rgba(0,0,0,0.15), inset 0 -2px 5px rgba(0,0,0,0.05)",
-              border: "2px solid #FFFFFF"
-            }}>
-              {username.charAt(0).toUpperCase()}
+            {/* FOTO DE PERFIL */}
+            <div
+              style={{
+                width: 105,
+                height: 105,
+                borderRadius: "50%",
+                background: "linear-gradient(135deg, #FFFFFF, #EAF3FF)",
+                color: "#0751d8",
+                display: "grid",
+                placeItems: "center",
+                fontSize: 42,
+                fontWeight: 900,
+                margin: "0 auto 18px",
+                boxShadow: "0 10px 25px rgba(0,0,0,0.2), inset 0 -2px 6px rgba(0,0,0,0.05)",
+                border: "3px solid #FFFFFF",
+                overflow: "hidden",
+              }}
+            >
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="Foto de perfil"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                  }}
+                />
+              ) : (
+                username.charAt(0).toUpperCase()
+              )}
             </div>
 
-            <h2 style={{ fontSize: 26, fontWeight: 900, margin: 0, textShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+            <h2
+              style={{
+                fontSize: 26,
+                fontWeight: 900,
+                margin: 0,
+                textShadow: "0 3px 8px rgba(0,0,0,0.3)",
+              }}
+            >
               {username}
             </h2>
 
-            <p style={{ fontSize: 14, color: "#D6E8FF", marginTop: 6, fontWeight: 500 }}>
+            <p
+              style={{
+                fontSize: 14,
+                color: "#D6E8FF",
+                marginTop: 6,
+                fontWeight: 500,
+              }}
+            >
               Miembro de SG INVEST
             </p>
 
-            {/* Etiqueta Silver Coin */}
-            <div style={{
-              display: "inline-block",
-              marginTop: 16,
-              padding: "8px 16px",
-              borderRadius: 30,
-              background: "rgba(255,255,255,0.15)",
-              border: "1px solid rgba(255,255,255,0.3)",
-              fontSize: 12,
-              fontWeight: 900,
-              letterSpacing: 1,
-              boxShadow: "inset 0 2px 5px rgba(255,255,255,0.2)"
-            }}>
-              SILVER COIN · SC
-            </div>
+            {/* BOTÓN EDITAR PERFIL CON ICONO */}
+            <Link
+              href="/settings"
+              className="edit-btn"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                marginTop: 20,
+                minWidth: 190,
+                padding: "12px 22px",
+                borderRadius: 30,
+                background: "rgba(255,255,255,0.15)",
+                border: "1px solid rgba(255,255,255,0.5)",
+                color: "#ffffff",
+                fontSize: 13,
+                fontWeight: 900,
+                letterSpacing: 0.8,
+                textDecoration: "none",
+                boxShadow: "inset 0 2px 5px rgba(255,255,255,0.2), 0 5px 15px rgba(0,0,0,0.15)",
+                backdropFilter: "blur(10px)",
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+              EDITAR PERFIL
+            </Link>
           </div>
         </div>
 
-        {/* TARJETA DE INFORMACIÓN */}
+        {/* INFORMACIÓN DE LA CUENTA */}
         <div style={cardStyle}>
-          <h3 style={{ fontSize: 18, fontWeight: 900, color: "#092b68", margin: "0 0 20px 0" }}>
+          <h3
+            style={{
+              fontSize: 18,
+              fontWeight: 900,
+              color: "#092b68",
+              margin: "0 0 20px 0",
+              display: "flex",
+              alignItems: "center",
+              gap: 8
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#168aff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
             Información de la cuenta
           </h3>
 
-          <div style={{ marginBottom: 18 }}>
+          <div style={{ marginBottom: 18, borderBottom: "1px solid #E0EDFF", paddingBottom: 12 }}>
             <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Nombre de usuario
             </p>
@@ -220,7 +312,7 @@ export default function ProfilePage() {
             </p>
           </div>
 
-          <div style={{ marginBottom: 18 }}>
+          <div style={{ marginBottom: 18, borderBottom: "1px solid #E0EDFF", paddingBottom: 12 }}>
             <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Correo electrónico
             </p>
@@ -229,7 +321,7 @@ export default function ProfilePage() {
             </p>
           </div>
 
-          <div style={{ marginBottom: 18 }}>
+          <div style={{ marginBottom: 18, borderBottom: "1px solid #E0EDFF", paddingBottom: 12 }}>
             <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Fecha de registro
             </p>
@@ -246,54 +338,46 @@ export default function ProfilePage() {
               {userId}
             </p>
 
-            {/* Botón Copiar ID */}
+            {/* BOTÓN COPIAR ID CON ICONO */}
             <button
               onClick={copyUserId}
+              className="copy-btn"
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
                 marginTop: 14,
                 border: "2px solid #9AC2FF",
                 background: "linear-gradient(180deg, #FFFFFF, #EAF3FF)",
                 color: "#0751d8",
                 borderRadius: 14,
-                padding: "12px 18px",
+                padding: "11px 18px",
                 fontSize: 13,
                 fontWeight: 900,
                 cursor: "pointer",
-                boxShadow: "0 6px 15px rgba(16,91,220,0.15), inset 0 2px 3px #FFFFFF"
+                boxShadow: "0 4px 10px rgba(16,91,220,0.1), inset 0 2px 3px #FFFFFF",
               }}
             >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
               Copiar identificador
             </button>
           </div>
         </div>
 
-        {/* TARJETA DE CONFIGURACIÓN */}
+        {/* TARJETA SOLO PARA CERRAR SESIÓN */}
         <div style={cardStyle}>
-          <h3 style={{ fontSize: 18, fontWeight: 900, color: "#092b68", margin: "0 0 15px 0" }}>
-            Configuración
-          </h3>
-
-          <Link href="/settings" style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "16px 0",
-            borderBottom: "1px solid #E0EDFF",
-            color: "#102d5c",
-            textDecoration: "none",
-            fontSize: 15,
-            fontWeight: 800
-          }}>
-            Ajustes de cuenta
-            <span style={{ color: "#168aff", fontSize: 20, fontWeight: 900 }}>›</span>
-          </Link>
-
-          {/* Botón Cerrar Sesión */}
           <button
             onClick={logout}
+            className="logout-btn"
             style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
               width: "100%",
-              marginTop: 20,
               padding: 16,
               border: "1px solid #F4D6DA",
               borderRadius: 16,
@@ -302,44 +386,105 @@ export default function ProfilePage() {
               fontWeight: 900,
               fontSize: 14,
               cursor: "pointer",
-              boxShadow: "0 4px 12px rgba(195,60,75,0.08)"
+              boxShadow: "0 4px 12px rgba(195,60,75,0.08)",
+              transition: "all 0.2s ease"
             }}
           >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
             Cerrar sesión
           </button>
         </div>
 
         {/* PIE DE PÁGINA */}
-        <p style={{
-          textAlign: "center",
-          color: "#94a3b8",
-          fontSize: 12,
-          marginTop: 30,
-          fontWeight: 600
-        }}>
+        <p
+          style={{
+            textAlign: "center",
+            color: "#94a3b8",
+            fontSize: 12,
+            marginTop: 30,
+            fontWeight: 600,
+          }}
+        >
           SG INVEST · Silver Coin (SC)
         </p>
 
-        {/* MENSAJE FLOTANTE (TOAST) */}
+        {/* MENSAJE FLOTANTE (TOAST) CON ANIMACIÓN */}
         {message && (
-          <div style={{
-            position: "fixed",
-            bottom: 30,
-            left: "50%",
-            transform: "translateX(-50%)",
-            background: "#092b68",
-            color: "#ffffff",
-            padding: "14px 24px",
-            borderRadius: 30,
-            fontSize: 14,
-            fontWeight: 700,
-            boxShadow: "0 10px 30px rgba(0,0,0,0.2)",
-            zIndex: 50
-          }}>
+          <div
+            className="toast-message"
+            style={{
+              position: "fixed",
+              bottom: 30,
+              left: "50%",
+              background: "#092b68",
+              color: "#ffffff",
+              padding: "14px 24px",
+              borderRadius: 30,
+              fontSize: 14,
+              fontWeight: 700,
+              boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
+              zIndex: 50,
+              width: "max-content",
+              maxWidth: "90%",
+              textAlign: "center",
+            }}
+          >
             {message}
           </div>
         )}
       </div>
+
+      {/* ESTILOS PARA HOVER Y ANIMACIONES (MAGIA EXTRA) */}
+      <style>{`
+        .back-btn {
+          transition: all 0.3s ease;
+        }
+        .back-btn:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 12px 28px rgba(16,91,220,0.6), inset 0 2px 4px rgba(255,255,255,0.5) !important;
+        }
+
+        .edit-btn {
+          transition: all 0.3s ease;
+        }
+        .edit-btn:hover {
+          background: rgba(255,255,255,0.25) !important;
+          transform: translateY(-2px);
+          box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 8px 20px rgba(0,0,0,0.2) !important;
+        }
+
+        .copy-btn {
+          transition: all 0.2s ease;
+        }
+        .copy-btn:hover {
+          transform: translateY(-2px);
+          background: #EAF3FF !important;
+          box-shadow: 0 8px 18px rgba(16,91,220,0.2), inset 0 2px 3px #FFFFFF !important;
+        }
+
+        .logout-btn:hover {
+          background: #FFEBEB !important;
+          transform: translateY(-2px);
+          box-shadow: 0 6px 18px rgba(195,60,75,0.15) !important;
+        }
+
+        .toast-message {
+          animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+          transform: translateX(-50%) translateY(20px);
+          opacity: 0;
+        }
+
+        @keyframes slideUp {
+          to {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+          }
+        }
+      `}</style>
     </main>
   );
     }
