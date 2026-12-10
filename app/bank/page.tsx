@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
@@ -11,18 +10,15 @@ export default function BankPage() {
 
   const [ready, setReady] = useState(false);
   const [amount, setAmount] = useState("");
-  const [step, setStep] = useState<"selection" | "review" | "success">("selection");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    let active = true;
-
     async function checkSession() {
-      const { data } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-      if (!active) return;
-
-      if (!data.session?.user) {
+      if (!session) {
         router.replace("/login");
         return;
       }
@@ -31,558 +27,623 @@ export default function BankPage() {
     }
 
     checkSession();
-
-    return () => {
-      active = false;
-    };
   }, [router]);
 
-  const value = Number(amount);
+  const numericAmount = Number(amount);
   const validAmount =
     amount.trim() !== "" &&
-    Number.isFinite(value) &&
-    value > 0 &&
-    value <= 1000;
+    Number.isFinite(numericAmount) &&
+    numericAmount >= 1 &&
+    numericAmount <= 1000;
 
-  function confirmAmount() {
+  function handleConfirm() {
+    setError("");
+
     if (!validAmount) {
-      setMessage("Introduce una cantidad válida entre 0.01 y 1,000.");
+      setError("Introduce una cantidad entre 1 y 1000 USDT.");
       return;
     }
 
-    setMessage("");
-    setStep("review");
-  }
-
-  function finishDemo() {
-    setStep("success");
-  }
-
-  function resetPage() {
-    setAmount("");
-    setMessage("");
-    setStep("selection");
+    router.push(
+      `/bank/details?amount=${encodeURIComponent(
+        numericAmount.toFixed(2)
+      )}`
+    );
   }
 
   if (!ready) {
     return (
-      <main style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "#07152d",
-        color: "#62c7ff",
-        fontWeight: 900
-      }}>
-        CARGANDO SG INVEST...
+      <main className="loading">
+        <div className="loader" />
+        <p>CARGANDO SG INVEST...</p>
+
+        <style jsx>{`
+          .loading {
+            min-height: 100vh;
+            background: #050b18;
+            color: #55c7ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            font-family: Arial, sans-serif;
+            letter-spacing: 2px;
+            font-size: 12px;
+          }
+
+          .loader {
+            width: 38px;
+            height: 38px;
+            border: 3px solid #172b48;
+            border-top-color: #16baff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+          }
+
+          @keyframes spin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
+        `}</style>
       </main>
     );
   }
 
-  const panel = {
-    background: "linear-gradient(145deg, #102747, #0c203c)",
-    border: "1px solid rgba(93, 178, 255, 0.2)",
-    borderRadius: 20,
-    padding: 21,
-    boxShadow: "0 12px 30px rgba(0,0,0,0.16)"
-  } as const;
-
-  const primaryButton = {
-    width: "100%",
-    padding: 16,
-    border: 0,
-    borderRadius: 13,
-    background: "linear-gradient(100deg, #1475e5, #20b5ee)",
-    color: "#ffffff",
-    fontWeight: 900,
-    fontSize: 14,
-    cursor: "pointer"
-  } as const;
-
   return (
-    <main style={{
-      minHeight: "100vh",
-      paddingBottom: 100,
-      background: "linear-gradient(145deg, #07152d, #0b2345 55%, #102f58)",
-      color: "#ffffff",
-      fontFamily: "Arial, Helvetica, sans-serif"
-    }}>
+    <main className="page">
+      <div className="background-glow glow-one" />
+      <div className="background-glow glow-two" />
 
-      <header style={{
-        padding: "22px 5% 25px",
-        background: "rgba(5, 17, 38, 0.85)",
-        borderBottom: "1px solid rgba(93, 178, 255, 0.18)"
-      }}>
-        <Link href="/dashboard" style={{
-          display: "inline-block",
-          padding: "10px 15px",
-          border: "1px solid rgba(91, 181, 255, 0.4)",
-          borderRadius: 12,
-          color: "#76caff",
-          fontWeight: 800,
-          fontSize: 13,
-          textDecoration: "none",
-          background: "rgba(30, 115, 210, 0.12)"
-        }}>
-          ← Volver al inicio
-        </Link>
+      <div className="container">
+        <header className="header">
+          <button
+            className="back-button"
+            onClick={() => router.push("/dashboard")}
+          >
+            <span>←</span>
+            Regresar
+          </button>
 
-        <h1 style={{
-          fontSize: 29,
-          fontWeight: 900,
-          marginTop: 23
-        }}>
-          Banco <span style={{ color: "#45baff" }}>SC</span>
-        </h1>
+          <div className="brand">
+            <div className="brand-icon">SG</div>
+            <span>SG <strong>INVEST</strong></span>
+          </div>
+        </header>
 
-        <p style={{
-          color: "#9bb5d3",
-          fontSize: 13,
-          marginTop: 7
-        }}>
-          Selecciona tu método de pago.
-        </p>
-      </header>
+        <section className="content">
+          <div className="heading">
+            <span className="eyebrow">CENTRO DE OPERACIONES</span>
+            <h1>Agregar crédito</h1>
+            <p>
+              Selecciona el método y consulta el resumen de esta
+              demostración.
+            </p>
+          </div>
 
-      <section style={{
-        maxWidth: 650,
-        margin: "auto",
-        padding: "28px 5%"
-      }}>
+          <div className="payment-card">
+            <div className="section-title">
+              <span className="number">01</span>
+              <div>
+                <h2>SELECCIONE MÉTODO DE PAGO</h2>
+                <p>Método disponible en la demostración</p>
+              </div>
+            </div>
 
-        {step === "selection" && (
-          <>
-            <div style={panel}>
-              <p style={{
-                fontSize: 12,
-                color: "#63c5ff",
-                fontWeight: 900,
-                letterSpacing: 1.4,
-                marginBottom: 17
-              }}>
-                SELECCIONE MÉTODO DE PAGO
-              </p>
+            <div className="method selected">
+              <div className="method-icon">₮</div>
 
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: 17,
-                borderRadius: 15,
-                background: "#153e65",
-                border: "1px solid #35baff"
-              }}>
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 13
-                }}>
-                  <div style={{
-                    width: 45,
-                    height: 45,
-                    display: "grid",
-                    placeItems: "center",
-                    borderRadius: 12,
-                    background: "rgba(40,190,150,0.14)",
-                    color: "#50e0b1",
-                    fontSize: 23,
-                    fontWeight: 900
-                  }}>
-                    ₮
-                  </div>
+              <div className="method-info">
+                <h3>USDT</h3>
+                <p>Red BEP20 · Vista de demostración</p>
+              </div>
 
-                  <div>
-                    <strong style={{ fontSize: 16 }}>
-                      USDT (BEP20)
-                    </strong>
-                    <p style={{
-                      color: "#9db9d7",
-                      fontSize: 11,
-                      marginTop: 5
-                    }}>
-                      Método seleccionado
-                    </p>
-                  </div>
+              <div className="selected-check">✓</div>
+            </div>
+
+            <div className="divider" />
+
+            <div className="section-title amount-title">
+              <span className="number">02</span>
+              <div>
+                <h2>INDICA LA CANTIDAD</h2>
+                <p>Introduce una cantidad para continuar</p>
+              </div>
+            </div>
+
+            <label className="input-label">
+              CANTIDAD ILUSTRATIVA
+            </label>
+
+            <div className="amount-input">
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                step="0.01"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setError("");
+                }}
+              />
+              <span>USDT</span>
+            </div>
+
+            <p className="input-hint">
+              Cantidad de ejemplo: mínimo 1 y máximo 1000.
+            </p>
+
+            {amount.trim() !== "" && validAmount && (
+              <div className="summary">
+                <div className="summary-heading">
+                  <span>RESUMEN ILUSTRATIVO</span>
+                  <span className="demo-badge">DEMO</span>
                 </div>
 
-                <span style={{
-                  color: "#50caff",
-                  fontSize: 21
-                }}>
-                  ✓
-                </span>
+                <div className="summary-row">
+                  <span>Cantidad indicada</span>
+                  <strong>
+                    {numericAmount.toFixed(2)} USDT
+                  </strong>
+                </div>
+
+                <div className="summary-row">
+                  <span>Equivalencia de ejemplo</span>
+                  <strong className="sc-value">
+                    {numericAmount.toFixed(2)} SC
+                  </strong>
+                </div>
+
+                <div className="summary-note">
+                  La equivalencia 1:1 es únicamente ilustrativa.
+                  No representa un tipo de cambio ni acredita saldo.
+                </div>
               </div>
-            </div>
+            )}
 
-            <div style={{
-              ...panel,
-              marginTop: 20
-            }}>
-              <p style={{
-                fontSize: 12,
-                color: "#63c5ff",
-                fontWeight: 900,
-                letterSpacing: 1.2,
-                marginBottom: 17
-              }}>
-                RESUMEN DE LA OPERACIÓN
-              </p>
-
-              <div style={{
-                padding: 18,
-                borderRadius: 15,
-                background: "#081a31",
-                border: "1px solid #28517b"
-              }}>
-                <h2 style={{
-                  fontSize: 29,
-                  fontWeight: 900,
-                  color: "#ffffff"
-                }}>
-                  {validAmount ? value.toFixed(2) : "0.00"} USDT
-                </h2>
-
-                <p style={{
-                  fontSize: 11,
-                  color: "#9bb5d3",
-                  marginTop: 5
-                }}>
-                  USDT BEP20 a enviar (demostración)
-                </p>
-
-                <div style={{
-                  height: 1,
-                  background: "#315477",
-                  margin: "17px 0"
-                }} />
-
-                <p style={{
-                  fontSize: 12,
-                  color: "#9bb5d3"
-                }}>
-                  Recibes
-                </p>
-
-                <h2 style={{
-                  fontSize: 29,
-                  fontWeight: 900,
-                  color: "#50d9b0",
-                  marginTop: 6
-                }}>
-                  {validAmount ? value.toFixed(2) : "0.00"} SC
-                </h2>
-              </div>
-
-              <label style={{
-                display: "block",
-                marginTop: 21,
-                marginBottom: 9,
-                fontSize: 13,
-                fontWeight: 800
-              }}>
-                Cantidad que deseas enviar
-              </label>
-
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                border: "1px solid #31577e",
-                borderRadius: 13,
-                background: "#081a31",
-                padding: "0 14px"
-              }}>
-                <input
-                  type="number"
-                  min="0.01"
-                  max="1000"
-                  step="0.01"
-                  value={amount}
-                  onChange={(event) => {
-                    setAmount(event.target.value);
-                    setMessage("");
-                  }}
-                  placeholder="Ejemplo: 10"
-                  style={{
-                    width: "100%",
-                    padding: 16,
-                    border: 0,
-                    outline: "none",
-                    background: "transparent",
-                    color: "#ffffff",
-                    fontSize: 17,
-                    fontWeight: 700
-                  }}
-                />
-
-                <strong style={{
-                  color: "#62c7ff",
-                  fontSize: 13
-                }}>
-                  USDT
-                </strong>
-              </div>
-
-              <p style={{
-                color: "#7896b8",
-                fontSize: 10,
-                marginTop: 9
-              }}>
-                Límite de demostración: 0.01 a 1,000 USDT.
-              </p>
-
-              {message && (
-                <p style={{
-                  color: "#ff9ba5",
-                  fontSize: 12,
-                  marginTop: 12,
-                  fontWeight: 700
-                }}>
-                  {message}
-                </p>
-              )}
-
-              <button
-                onClick={confirmAmount}
-                style={{
-                  ...primaryButton,
-                  marginTop: 21
-                }}
-              >
-                CONFIRMAR
-              </button>
-            </div>
-          </>
-        )}
-
-        {step === "review" && (
-          <div style={panel}>
-            <div style={{
-              textAlign: "center",
-              fontSize: 35,
-              marginBottom: 12
-            }}>
-              <span style={{ color: "#50caff" }}>◎</span>
-            </div>
-
-            <h2 style={{
-              textAlign: "center",
-              fontSize: 21,
-              fontWeight: 900
-            }}>
-              Revisar operación
-            </h2>
-
-            <p style={{
-              textAlign: "center",
-              color: "#9bb5d3",
-              fontSize: 12,
-              marginTop: 8
-            }}>
-              Comprueba los datos de tu demostración.
-            </p>
-
-            <div style={{
-              marginTop: 24,
-              padding: 17,
-              borderRadius: 14,
-              background: "#081a31"
-            }}>
-              <p style={{ color: "#9bb5d3", fontSize: 12 }}>
-                Método seleccionado
-              </p>
-              <strong style={{
-                display: "block",
-                marginTop: 7,
-                fontSize: 16
-              }}>
-                USDT (BEP20)
-              </strong>
-
-              <div style={{
-                height: 1,
-                background: "#315477",
-                margin: "17px 0"
-              }} />
-
-              <p style={{ color: "#9bb5d3", fontSize: 12 }}>
-                Cantidad ilustrativa
-              </p>
-              <h2 style={{
-                color: "#ffffff",
-                fontSize: 25,
-                marginTop: 6
-              }}>
-                {value.toFixed(2)} USDT
-              </h2>
-
-              <div style={{
-                height: 1,
-                background: "#315477",
-                margin: "17px 0"
-              }} />
-
-              <p style={{ color: "#9bb5d3", fontSize: 12 }}>
-                Recibirías en la simulación
-              </p>
-              <h2 style={{
-                color: "#50d9b0",
-                fontSize: 25,
-                marginTop: 6
-              }}>
-                {value.toFixed(2)} SC
-              </h2>
-            </div>
+            {error && <div className="error">{error}</div>}
 
             <button
-              onClick={finishDemo}
-              style={{
-                ...primaryButton,
-                marginTop: 22
-              }}
+              className="confirm-button"
+              onClick={handleConfirm}
+              disabled={!validAmount}
             >
-              CONFIRMAR DEMOSTRACIÓN
+              CONTINUAR
+              <span>→</span>
             </button>
 
-            <button
-              onClick={() => setStep("selection")}
-              style={{
-                width: "100%",
-                marginTop: 11,
-                padding: 15,
-                borderRadius: 13,
-                border: "1px solid #31577e",
-                background: "#122d4d",
-                color: "#9bd5ff",
-                fontWeight: 900,
-                cursor: "pointer"
-              }}
-            >
-              ← VOLVER Y EDITAR
-            </button>
+            <div className="security-note">
+              <span>ⓘ</span>
+              Esta pantalla es una demostración. No se realizan
+              pagos ni se modifica el saldo de tu cuenta.
+            </div>
           </div>
-        )}
 
-        {step === "success" && (
-          <div style={{
-            ...panel,
-            textAlign: "center"
-          }}>
-            <div style={{
-              width: 65,
-              height: 65,
-              margin: "0 auto 17px",
-              display: "grid",
-              placeItems: "center",
-              borderRadius: "50%",
-              background: "rgba(80,217,176,0.13)",
-              color: "#50d9b0",
-              fontSize: 32
-            }}>
-              ✓
-            </div>
+          <p className="footer">
+            SG INVEST · SILVER COIN (SC)
+          </p>
+        </section>
+      </div>
 
-            <h2 style={{
-              fontSize: 22,
-              fontWeight: 900
-            }}>
-              Demostración confirmada
-            </h2>
+      <style jsx>{`
+        * {
+          box-sizing: border-box;
+        }
 
-            <p style={{
-              color: "#9bb5d3",
-              fontSize: 13,
-              marginTop: 12,
-              lineHeight: 1.7
-            }}>
-              Has confirmado la selección de USDT (BEP20)
-              en modo demostración.
-            </p>
+        .page {
+          min-height: 100vh;
+          position: relative;
+          overflow: hidden;
+          background:
+            radial-gradient(
+              circle at 50% 0%,
+              #102b50 0%,
+              transparent 42%
+            ),
+            #050b18;
+          color: #fff;
+          font-family: Arial, sans-serif;
+          padding: 22px 16px 40px;
+        }
 
-            <div style={{
-              marginTop: 22,
-              padding: 18,
-              borderRadius: 14,
-              background: "#081a31"
-            }}>
-              <h2 style={{
-                color: "#50d9b0",
-                fontSize: 27
-              }}>
-                {value.toFixed(2)} SC
-              </h2>
-              <p style={{
-                color: "#9bb5d3",
-                fontSize: 11,
-                marginTop: 6
-              }}>
-                Cantidad ilustrativa
-              </p>
-            </div>
+        .background-glow {
+          position: absolute;
+          width: 260px;
+          height: 260px;
+          border-radius: 50%;
+          filter: blur(100px);
+          opacity: 0.15;
+          pointer-events: none;
+        }
 
-            <button
-              onClick={resetPage}
-              style={{
-                ...primaryButton,
-                marginTop: 22
-              }}
-            >
-              VOLVER AL BANCO
-            </button>
-          </div>
-        )}
+        .glow-one {
+          background: #008cff;
+          top: 180px;
+          left: -150px;
+        }
 
-        <p style={{
-          marginTop: 20,
-          color: "#7896b8",
-          fontSize: 11,
-          lineHeight: 1.8,
-          textAlign: "center"
-        }}>
-          SG INVEST utiliza Silver Coin (SC) ficticios.
-          Esta pantalla es una simulación educativa:
-          no recibe criptomonedas ni procesa pagos reales.
-        </p>
-      </section>
+        .glow-two {
+          background: #00d5ff;
+          right: -160px;
+          bottom: 80px;
+        }
 
-      <nav style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 10,
-        display: "flex",
-        justifyContent: "space-around",
-        padding: "13px 5% calc(13px + env(safe-area-inset-bottom))",
-        background: "rgba(5, 17, 38, 0.97)",
-        borderTop: "1px solid rgba(93, 178, 255, 0.2)",
-        backdropFilter: "blur(15px)"
-      }}>
-        {[
-          { href: "/tasks", icon: "✓", label: "Tareas" },
-          { href: "/bank", icon: "▤", label: "Banco" },
-          { href: "/dashboard", icon: "⌂", label: "Home" },
-          { href: "/profile", icon: "◎", label: "Perfil" },
-          { href: "/friends", icon: "♧", label: "Amigos" }
-        ].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            style={{
-              color: item.href === "/bank" ? "#50caff" : "#7896b8",
-              textDecoration: "none",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 5,
-              fontSize: 11,
-              fontWeight: 700
-            }}
-          >
-            <span style={{ fontSize: 21 }}>{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+        .container {
+          width: 100%;
+          max-width: 650px;
+          margin: 0 auto;
+          position: relative;
+          z-index: 1;
+        }
+
+        .header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 48px;
+        }
+
+        .back-button {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          padding: 11px 15px;
+          border: 1px solid #263c5d;
+          border-radius: 11px;
+          background: #0c192c;
+          color: #d9eaff;
+          font-size: 13px;
+          cursor: pointer;
+        }
+
+        .back-button span {
+          font-size: 20px;
+        }
+
+        .brand {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          font-size: 14px;
+          letter-spacing: 1px;
+          color: #d8eaff;
+        }
+
+        .brand strong {
+          color: #35bfff;
+        }
+
+        .brand-icon {
+          width: 34px;
+          height: 34px;
+          display: grid;
+          place-items: center;
+          border-radius: 10px;
+          background: linear-gradient(135deg, #087cff, #00d5ff);
+          font-weight: 900;
+          color: white;
+        }
+
+        .heading {
+          margin-bottom: 25px;
+        }
+
+        .eyebrow {
+          color: #37baff;
+          font-size: 10px;
+          font-weight: bold;
+          letter-spacing: 2px;
+        }
+
+        h1 {
+          font-size: 29px;
+          margin: 10px 0;
+          letter-spacing: -1px;
+        }
+
+        .heading p {
+          color: #8499b8;
+          font-size: 13px;
+          line-height: 1.6;
+        }
+
+        .payment-card {
+          padding: 23px;
+          border: 1px solid #203957;
+          border-radius: 19px;
+          background: linear-gradient(
+            145deg,
+            rgba(15, 31, 53, 0.98),
+            rgba(7, 17, 32, 0.98)
+          );
+          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .section-title {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          margin-bottom: 20px;
+        }
+
+        .number {
+          width: 35px;
+          height: 35px;
+          flex-shrink: 0;
+          display: grid;
+          place-items: center;
+          border-radius: 10px;
+          background: #102d50;
+          color: #43c2ff;
+          font-size: 12px;
+          font-weight: bold;
+        }
+
+        h2 {
+          margin: 0 0 5px;
+          font-size: 12px;
+          letter-spacing: 0.6px;
+        }
+
+        .section-title p {
+          margin: 0;
+          color: #8195b2;
+          font-size: 11px;
+        }
+
+        .method {
+          display: flex;
+          align-items: center;
+          gap: 13px;
+          padding: 16px;
+          border: 1px solid #168bd8;
+          border-radius: 13px;
+          background: linear-gradient(
+            100deg,
+            rgba(0, 119, 255, 0.13),
+            rgba(0, 205, 255, 0.06)
+          );
+        }
+
+        .method-icon {
+          width: 43px;
+          height: 43px;
+          display: grid;
+          place-items: center;
+          border-radius: 12px;
+          background: #073d35;
+          color: #42e3ad;
+          font-size: 24px;
+          font-weight: bold;
+        }
+
+        .method-info {
+          flex: 1;
+        }
+
+        .method-info h3 {
+          margin: 0 0 5px;
+          font-size: 15px;
+        }
+
+        .method-info p {
+          margin: 0;
+          color: #8ba3c2;
+          font-size: 11px;
+        }
+
+        .selected-check {
+          color: #45d9ff;
+          font-size: 20px;
+          font-weight: bold;
+        }
+
+        .divider {
+          height: 1px;
+          background: #20334d;
+          margin: 25px 0;
+        }
+
+        .amount-title {
+          margin-bottom: 22px;
+        }
+
+        .input-label {
+          display: block;
+          color: #9db1ce;
+          font-size: 10px;
+          letter-spacing: 1px;
+          font-weight: bold;
+          margin-bottom: 10px;
+        }
+
+        .amount-input {
+          display: flex;
+          align-items: center;
+          border: 1px solid #294565;
+          border-radius: 12px;
+          background: #071426;
+          padding: 0 16px;
+          transition: border 0.2s;
+        }
+
+        .amount-input:focus-within {
+          border-color: #19aaff;
+        }
+
+        .amount-input input {
+          width: 100%;
+          min-width: 0;
+          padding: 17px 0;
+          border: none;
+          outline: none;
+          background: transparent;
+          color: white;
+          font-size: 23px;
+          font-weight: bold;
+        }
+
+        .amount-input input::placeholder {
+          color: #506580;
+        }
+
+        .amount-input input::-webkit-inner-spin-button,
+        .amount-input input::-webkit-outer-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+
+        .amount-input input[type="number"] {
+          -moz-appearance: textfield;
+        }
+
+        .amount-input span {
+          color: #42c4ff;
+          font-size: 13px;
+          font-weight: bold;
+        }
+
+        .input-hint {
+          color: #7288a5;
+          font-size: 10px;
+          margin: 9px 0 0;
+        }
+
+        .summary {
+          margin-top: 22px;
+          padding: 17px;
+          border: 1px solid #244766;
+          border-radius: 13px;
+          background: rgba(8, 28, 49, 0.8);
+        }
+
+        .summary-heading {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 17px;
+          color: #8ea9c8;
+          font-size: 10px;
+          letter-spacing: 1px;
+          font-weight: bold;
+        }
+
+        .demo-badge {
+          padding: 5px 8px;
+          border-radius: 6px;
+          background: #173b56;
+          color: #54ceff;
+          font-size: 9px;
+        }
+
+        .summary-row {
+          display: flex;
+          justify-content: space-between;
+          gap: 10px;
+          margin: 13px 0;
+          color: #a8bad1;
+          font-size: 12px;
+        }
+
+        .summary-row strong {
+          color: #fff;
+          text-align: right;
+        }
+
+        .summary-row .sc-value {
+          color: #45c8ff;
+          font-size: 16px;
+        }
+
+        .summary-note {
+          border-top: 1px solid #233d57;
+          padding-top: 12px;
+          margin-top: 14px;
+          color: #8198b5;
+          font-size: 10px;
+          line-height: 1.6;
+        }
+
+        .error {
+          margin-top: 15px;
+          padding: 11px;
+          border-radius: 9px;
+          background: rgba(255, 70, 70, 0.1);
+          border: 1px solid rgba(255, 90, 90, 0.3);
+          color: #ff9292;
+          font-size: 12px;
+        }
+
+        .confirm-button {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          margin-top: 23px;
+          padding: 17px;
+          border: none;
+          border-radius: 12px;
+          background: linear-gradient(100deg, #087cff, #08bce9);
+          color: white;
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 1px;
+          cursor: pointer;
+          box-shadow: 0 8px 25px rgba(0, 135, 255, 0.2);
+        }
+
+        .confirm-button:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+          box-shadow: none;
+        }
+
+        .confirm-button span {
+          font-size: 19px;
+        }
+
+        .security-note {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          margin-top: 18px;
+          color: #8298b5;
+          font-size: 10px;
+          line-height: 1.6;
+        }
+
+        .security-note span {
+          color: #39baff;
+          font-size: 14px;
+        }
+
+        .footer {
+          margin-top: 28px;
+          text-align: center;
+          color: #536985;
+          font-size: 9px;
+          letter-spacing: 2px;
+        }
+
+        @media (max-width: 430px) {
+          .payment-card {
+            padding: 18px;
+          }
+
+          .header {
+            margin-bottom: 38px;
+          }
+
+          h1 {
+            font-size: 26px;
+          }
+        }
+      `}</style>
     </main>
   );
 }
