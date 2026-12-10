@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -56,6 +55,7 @@ export default function ProfilePage() {
     try {
       await navigator.clipboard.writeText(userId);
       setMessage("Identificador copiado correctamente.");
+      setTimeout(() => setMessage(""), 3000);
     } catch {
       setMessage("No se pudo copiar el identificador.");
     }
@@ -79,8 +79,10 @@ export default function ProfilePage() {
         minHeight: "100vh",
         display: "grid",
         placeItems: "center",
+        background: "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
         color: "#1762d5",
-        fontWeight: 800
+        fontWeight: 800,
+        fontFamily: "Arial, Helvetica, sans-serif"
       }}>
         CARGANDO PERFIL...
       </main>
@@ -89,196 +91,175 @@ export default function ProfilePage() {
 
   const cardStyle = {
     background: "#ffffff",
-    border: "1px solid #e4edfa",
-    borderRadius: 19,
-    padding: 19,
-    marginTop: 15,
-    boxShadow: "0 8px 25px rgba(30, 90, 160, 0.05)"
+    border: "1px solid rgba(190,215,250,0.75)",
+    borderRadius: 25,
+    padding: 24,
+    marginTop: 20,
+    boxShadow: "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
   } as const;
 
   return (
     <main style={{
       minHeight: "100vh",
-      paddingBottom: 35,
-      background: "linear-gradient(145deg, #f8fbff, #edf5ff)",
-      color: "#172b45",
-      fontFamily: "Arial, Helvetica, sans-serif"
+      padding: "25px 18px 40px",
+      background: "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+      color: "#102d5c",
+      fontFamily: "Arial, Helvetica, sans-serif",
+      overflow: "hidden",
     }}>
-      <header style={{
-        padding: "20px 5%",
-        background: "#ffffff",
-        borderBottom: "1px solid #e5eefb"
-      }}>
-        <Link href="/dashboard" style={{
-          color: "#1762d5",
-          fontWeight: 800,
-          textDecoration: "none"
-        }}>
-          ← Volver al inicio
+      <div style={{ maxWidth: 700, margin: "0 auto" }}>
+        
+        {/* BOTÓN VOLVER AL INICIO */}
+        <Link
+          href="/dashboard"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 11,
+            padding: "12px 22px",
+            borderRadius: 30,
+            background: "linear-gradient(135deg, #168aff, #0751d8 65%, #063caa)",
+            color: "#ffffff",
+            textDecoration: "none",
+            fontWeight: 900,
+            fontSize: 15,
+            border: "2px solid rgba(255,255,255,0.8)",
+            boxShadow: "0 9px 22px rgba(16,91,220,0.4), inset 0 2px 4px rgba(255,255,255,0.5)",
+          }}
+        >
+          <span style={{ fontSize: 22, marginBottom: 2 }}>←</span>
+          Volver al inicio
         </Link>
 
-        <h1 style={{
-          fontSize: 27,
-          fontWeight: 900,
-          marginTop: 18
-        }}>
-          Mi perfil
-        </h1>
+        {/* ENCABEZADO */}
+        <header style={{ marginTop: 30, marginBottom: 28 }}>
+          <h1 style={{ fontSize: 32, fontWeight: 900, margin: 0, color: "#092b68", letterSpacing: -1 }}>
+            Mi perfil
+          </h1>
+          <p style={{ color: "#526d94", lineHeight: 1.5, fontSize: 14, margin: "6px 0 0", fontWeight: 500 }}>
+            Administra tu información personal.
+          </p>
+        </header>
 
-        <p style={{
-          color: "#718096",
-          fontSize: 13,
-          marginTop: 7
-        }}>
-          Administra tu información personal.
-        </p>
-      </header>
-
-      <section style={{
-        maxWidth: 700,
-        margin: "auto",
-        padding: "25px 5%"
-      }}>
+        {/* TARJETA PRINCIPAL (HERO) */}
         <div style={{
-          borderRadius: 23,
-          padding: 25,
-          background: "linear-gradient(125deg, #1454bd, #3989ed, #65b4ff)",
+          position: "relative",
+          borderRadius: 27,
+          padding: "35px 25px",
+          overflow: "hidden",
           color: "#ffffff",
           textAlign: "center",
-          boxShadow: "0 15px 35px rgba(23, 98, 213, 0.18)"
+          background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)",
+          border: "2px solid rgba(105,205,255,0.7)",
+          boxShadow: "0 17px 35px rgba(12,76,174,0.35), inset 0 2px 4px rgba(255,255,255,0.35)",
         }}>
+          {/* Luz decorativa superior */}
           <div style={{
-            width: 82,
-            height: 82,
-            borderRadius: "50%",
-            background: "#ffffff",
-            color: "#1762d5",
-            display: "grid",
-            placeItems: "center",
-            fontSize: 35,
-            fontWeight: 900,
-            margin: "0 auto 15px"
-          }}>
-            {username.charAt(0).toUpperCase()}
-          </div>
+            position: "absolute", width: 300, height: 300, borderRadius: "50%",
+            right: -100, top: -100, background: "radial-gradient(circle, rgba(86,195,255,0.3), transparent 70%)",
+            filter: "blur(10px)", zIndex: 0
+          }} />
 
-          <h2 style={{
-            fontSize: 23,
-            fontWeight: 900
-          }}>
-            {username}
-          </h2>
+          <div style={{ position: "relative", zIndex: 1 }}>
+            {/* Avatar con la inicial */}
+            <div style={{
+              width: 85,
+              height: 85,
+              borderRadius: "50%",
+              background: "linear-gradient(135deg, #FFFFFF, #EAF3FF)",
+              color: "#0751d8",
+              display: "grid",
+              placeItems: "center",
+              fontSize: 38,
+              fontWeight: 900,
+              margin: "0 auto 16px",
+              boxShadow: "0 8px 20px rgba(0,0,0,0.15), inset 0 -2px 5px rgba(0,0,0,0.05)",
+              border: "2px solid #FFFFFF"
+            }}>
+              {username.charAt(0).toUpperCase()}
+            </div>
 
-          <p style={{
-            fontSize: 12,
-            opacity: 0.9,
-            marginTop: 7
-          }}>
-            Miembro de SG INVEST
-          </p>
+            <h2 style={{ fontSize: 26, fontWeight: 900, margin: 0, textShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
+              {username}
+            </h2>
 
-          <div style={{
-            display: "inline-block",
-            marginTop: 14,
-            padding: "7px 13px",
-            borderRadius: 30,
-            background: "rgba(255,255,255,0.2)",
-            fontSize: 11,
-            fontWeight: 800
-          }}>
-            SILVER COIN · SC
+            <p style={{ fontSize: 14, color: "#D6E8FF", marginTop: 6, fontWeight: 500 }}>
+              Miembro de SG INVEST
+            </p>
+
+            {/* Etiqueta Silver Coin */}
+            <div style={{
+              display: "inline-block",
+              marginTop: 16,
+              padding: "8px 16px",
+              borderRadius: 30,
+              background: "rgba(255,255,255,0.15)",
+              border: "1px solid rgba(255,255,255,0.3)",
+              fontSize: 12,
+              fontWeight: 900,
+              letterSpacing: 1,
+              boxShadow: "inset 0 2px 5px rgba(255,255,255,0.2)"
+            }}>
+              SILVER COIN · SC
+            </div>
           </div>
         </div>
 
+        {/* TARJETA DE INFORMACIÓN */}
         <div style={cardStyle}>
-          <h3 style={{
-            fontSize: 16,
-            fontWeight: 900,
-            marginBottom: 18
-          }}>
+          <h3 style={{ fontSize: 18, fontWeight: 900, color: "#092b68", margin: "0 0 20px 0" }}>
             Información de la cuenta
           </h3>
 
           <div style={{ marginBottom: 18 }}>
-            <p style={{
-              color: "#94a3b8",
-              fontSize: 11
-            }}>
+            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Nombre de usuario
             </p>
-
-            <p style={{
-              fontWeight: 800,
-              fontSize: 14,
-              marginTop: 5
-            }}>
+            <p style={{ fontWeight: 900, fontSize: 15, color: "#102d5c", margin: "4px 0 0" }}>
               {username}
             </p>
           </div>
 
           <div style={{ marginBottom: 18 }}>
-            <p style={{
-              color: "#94a3b8",
-              fontSize: 11
-            }}>
+            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Correo electrónico
             </p>
-
-            <p style={{
-              fontWeight: 800,
-              fontSize: 14,
-              marginTop: 5,
-              overflowWrap: "anywhere"
-            }}>
+            <p style={{ fontWeight: 900, fontSize: 15, color: "#102d5c", margin: "4px 0 0", overflowWrap: "anywhere" }}>
               {email}
             </p>
           </div>
 
           <div style={{ marginBottom: 18 }}>
-            <p style={{
-              color: "#94a3b8",
-              fontSize: 11
-            }}>
+            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Fecha de registro
             </p>
-
-            <p style={{
-              fontWeight: 800,
-              fontSize: 14,
-              marginTop: 5
-            }}>
+            <p style={{ fontWeight: 900, fontSize: 15, color: "#102d5c", margin: "4px 0 0" }}>
               {createdAt}
             </p>
           </div>
 
           <div>
-            <p style={{
-              color: "#94a3b8",
-              fontSize: 11
-            }}>
+            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Identificador de usuario
             </p>
-
-            <p style={{
-              fontSize: 11,
-              fontWeight: 700,
-              marginTop: 7,
-              overflowWrap: "anywhere"
-            }}>
+            <p style={{ fontSize: 13, fontWeight: 800, color: "#102d5c", margin: "6px 0 0", overflowWrap: "anywhere" }}>
               {userId}
             </p>
 
+            {/* Botón Copiar ID */}
             <button
               onClick={copyUserId}
               style={{
-                marginTop: 12,
-                border: "1px solid #dce8f8",
-                background: "#f5f9ff",
-                color: "#1762d5",
-                borderRadius: 10,
-                padding: "9px 13px",
-                fontSize: 12,
-                fontWeight: 800
+                marginTop: 14,
+                border: "2px solid #9AC2FF",
+                background: "linear-gradient(180deg, #FFFFFF, #EAF3FF)",
+                color: "#0751d8",
+                borderRadius: 14,
+                padding: "12px 18px",
+                fontSize: 13,
+                fontWeight: 900,
+                cursor: "pointer",
+                boxShadow: "0 6px 15px rgba(16,91,220,0.15), inset 0 2px 3px #FFFFFF"
               }}
             >
               Copiar identificador
@@ -286,69 +267,79 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        {/* TARJETA DE CONFIGURACIÓN */}
         <div style={cardStyle}>
-          <h3 style={{
-            fontSize: 16,
-            fontWeight: 900,
-            marginBottom: 15
-          }}>
+          <h3 style={{ fontSize: 18, fontWeight: 900, color: "#092b68", margin: "0 0 15px 0" }}>
             Configuración
           </h3>
 
           <Link href="/settings" style={{
             display: "flex",
             justifyContent: "space-between",
-            padding: "14px 0",
-            borderBottom: "1px solid #edf2fa",
-            color: "#263c58",
+            alignItems: "center",
+            padding: "16px 0",
+            borderBottom: "1px solid #E0EDFF",
+            color: "#102d5c",
             textDecoration: "none",
-            fontSize: 13,
-            fontWeight: 700
+            fontSize: 15,
+            fontWeight: 800
           }}>
             Ajustes de cuenta
-            <span style={{ color: "#1762d5" }}>›</span>
+            <span style={{ color: "#168aff", fontSize: 20, fontWeight: 900 }}>›</span>
           </Link>
 
+          {/* Botón Cerrar Sesión */}
           <button
             onClick={logout}
             style={{
               width: "100%",
-              marginTop: 18,
-              padding: 14,
-              border: "1px solid #f4d6da",
-              borderRadius: 12,
-              background: "#fff5f5",
-              color: "#c33c4b",
-              fontWeight: 800
+              marginTop: 20,
+              padding: 16,
+              border: "1px solid #F4D6DA",
+              borderRadius: 16,
+              background: "#FFF5F5",
+              color: "#C33C4B",
+              fontWeight: 900,
+              fontSize: 14,
+              cursor: "pointer",
+              boxShadow: "0 4px 12px rgba(195,60,75,0.08)"
             }}
           >
             Cerrar sesión
           </button>
         </div>
 
-        {message && (
-          <p style={{
-            marginTop: 15,
-            padding: 13,
-            background: "#e5f1ff",
-            color: "#1762d5",
-            borderRadius: 12,
-            fontSize: 12,
-            fontWeight: 700
-          }}>
-            {message}
-          </p>
-        )}
-
+        {/* PIE DE PÁGINA */}
         <p style={{
           textAlign: "center",
           color: "#94a3b8",
-          fontSize: 11,
-          marginTop: 25
+          fontSize: 12,
+          marginTop: 30,
+          fontWeight: 600
         }}>
           SG INVEST · Silver Coin (SC)
         </p>
-      </section>
+
+        {/* MENSAJE FLOTANTE (TOAST) */}
+        {message && (
+          <div style={{
+            position: "fixed",
+            bottom: 30,
+            left: "50%",
+            transform: "translateX(-50%)",
+            background: "#092b68",
+            color: "#ffffff",
+            padding: "14px 24px",
+            borderRadius: 30,
+            fontSize: 14,
+            fontWeight: 700,
+            boxShadow: "0 10px 30px rgba(0,0,0,0.2)",
+            zIndex: 50
+          }}>
+            {message}
+          </div>
+        )}
+      </div>
     </main>
   );
-}
+    }
