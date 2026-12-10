@@ -28,8 +28,8 @@ export default function LoginPage() {
     try {
       const { error: loginError } =
         await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password
+          email: email.trim().toLowerCase(),
+          password,
         });
 
       if (loginError) {
@@ -37,7 +37,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/dashboard");
+      router.replace("/dashboard");
       router.refresh();
     } catch {
       setError("Ocurrió un error. Inténtalo nuevamente.");
@@ -49,10 +49,7 @@ export default function LoginPage() {
   return (
     <main className="sg-container min-h-screen flex items-center justify-center px-5 py-12">
       <section className="w-full max-w-md sg-animate">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-3 mb-8"
-        >
+        <Link href="/" className="inline-flex items-center gap-3 mb-8">
           <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl font-black shadow-lg shadow-blue-200">
             S
           </div>
@@ -69,9 +66,7 @@ export default function LoginPage() {
 
         <div className="sg-card p-7 sm:p-9">
           <div className="mb-7">
-            <span className="sg-badge">
-              Bienvenido de nuevo
-            </span>
+            <span className="sg-badge">Bienvenido de nuevo</span>
 
             <h2 className="text-3xl font-black text-slate-900 mt-4">
               Iniciar sesión
@@ -137,7 +132,7 @@ export default function LoginPage() {
           </p>
 
           <Link
-            href="/register"
+            href="/registro"
             className="block text-center text-blue-600 font-bold mt-2 hover:text-blue-800"
           >
             Crear una cuenta
@@ -145,7 +140,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-6">
-          SG INVEST · Silver Coin (SC)
+          SG INVEST · Silver Coin (SC) · Simulación educativa
         </p>
       </section>
     </main>
