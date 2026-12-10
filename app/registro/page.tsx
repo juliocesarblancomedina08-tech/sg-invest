@@ -80,9 +80,27 @@ export default function RegisterPage() {
 
       <section className="register-card">
 
-        {/* BOTÓN REGRESAR */}
-        <Link href="/" className="back-button">
-          <span>←</span>
+        {/* BOTÓN REGRESAR (ESTILO EN LÍNEA) */}
+        <Link 
+          href="/" 
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            padding: "12px 22px",
+            marginBottom: 20,
+            borderRadius: 30,
+            background: "linear-gradient(135deg, #168aff, #0751d8 65%, #063caa)",
+            color: "#ffffff",
+            fontSize: 14,
+            fontWeight: 900,
+            textDecoration: "none",
+            border: "2px solid rgba(255, 255, 255, 0.8)",
+            boxShadow: "0 9px 22px rgba(16, 91, 220, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.5)",
+          }}
+        >
+          <span style={{ fontSize: 20, marginBottom: 2 }}>←</span>
           Regresar
         </Link>
 
@@ -174,10 +192,30 @@ export default function RegisterPage() {
           <span />
         </div>
 
-        {/* BOTÓN INICIAR SESIÓN */}
-        <Link href="/login" className="login-link">
+        {/* BOTÓN INICIAR SESIÓN (ESTILO EN LÍNEA) */}
+        <Link 
+          href="/login" 
+          style={{
+            width: "100%",
+            minHeight: 57,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 13,
+            border: "2px solid #36e5ff",
+            borderRadius: 16,
+            color: "#ffffff",
+            background: "rgba(0, 205, 255, 0.15)",
+            fontSize: 15,
+            fontWeight: 900,
+            letterSpacing: 1,
+            textDecoration: "none",
+            boxShadow: "0 7px 22px rgba(0, 100, 255, 0.2), inset 0 0 15px rgba(0, 220, 255, 0.2)",
+            marginTop: 10
+          }}
+        >
           <span>INICIAR SESIÓN</span>
-          <span className="login-arrow">→</span>
+          <span style={{ fontSize: 22 }}>→</span>
         </Link>
 
         <p className="footer-text">
@@ -259,35 +297,6 @@ export default function RegisterPage() {
             inset 0 0 35px rgba(0, 170, 255, 0.08);
           backdrop-filter: blur(18px);
           animation: appear 0.6s ease both;
-        }
-
-        /* 🎨 ESTILO PREMIUM PARA REGRESAR */
-        .back-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 11px;
-          padding: 12px 22px;
-          margin-bottom: 20px;
-          border-radius: 30px;
-          background: linear-gradient(135deg, #168aff, #0751d8 65%, #063caa);
-          color: #ffffff;
-          font-size: 14px;
-          font-weight: 900;
-          text-decoration: none;
-          border: 2px solid rgba(255, 255, 255, 0.8);
-          box-shadow: 0 9px 22px rgba(16, 91, 220, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.5);
-          transition: 0.3s ease;
-        }
-
-        .back-button span {
-          font-size: 20px;
-          margin-bottom: 2px;
-        }
-
-        .back-button:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 12px 25px rgba(16, 91, 220, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.5);
         }
 
         .brand-area {
@@ -487,51 +496,6 @@ export default function RegisterPage() {
           white-space: nowrap;
         }
 
-        /* 🎨 ESTILO PREMIUM PARA INICIAR SESIÓN */
-        .login-link {
-          width: 100%;
-          min-height: 57px;
-          margin: 0 auto;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 13px;
-          border: 2px solid #36e5ff;
-          border-radius: 16px;
-          color: #ffffff;
-          background: rgba(0, 205, 255, 0.15);
-          font-size: 15px;
-          font-weight: 900;
-          letter-spacing: 1px;
-          text-decoration: none;
-          box-shadow: 
-            0 7px 22px rgba(0, 100, 255, 0.2), 
-            inset 0 0 15px rgba(0, 220, 255, 0.2);
-          transition: 0.3s ease;
-        }
-
-        .login-link:hover {
-          transform: translateY(-3px);
-          background: rgba(0, 205, 255, 0.25);
-          border-color: #8af5ff;
-          box-shadow: 
-            0 10px 28px rgba(0, 130, 255, 0.4), 
-            inset 0 0 20px rgba(0, 220, 255, 0.4);
-        }
-
-        .login-link:active {
-          transform: scale(0.98);
-        }
-
-        .login-arrow {
-          font-size: 22px;
-          transition: transform 0.25s ease;
-        }
-
-        .login-link:hover .login-arrow {
-          transform: translateX(5px);
-        }
-
         .footer-text {
           margin: 20px 0 0;
           text-align: center;
@@ -614,12 +578,6 @@ export default function RegisterPage() {
           .account-separator p {
             font-size: 10px;
           }
-
-          .login-link {
-            width: 100%;
-            min-height: 54px;
-            font-size: 14px;
-          }
         }
 
         @media (max-height: 760px) {
@@ -672,4 +630,4 @@ export default function RegisterPage() {
       `}</style>
     </main>
   );
-  }
+        }
