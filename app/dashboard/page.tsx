@@ -1,46 +1,46 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-
-type DemoState = {
-  deposit: number;
-  pending: number;
-  bonusMonthly: number;
-  lastTime: number;
-  taskDone: boolean;
-  partnerTaskDone: boolean;
-  adsCount: number;
-};
-
-const INITIAL_STATE: DemoState = {
-  deposit: 0,
-  pending: 0,
-  bonusMonthly: 0,
-  lastTime: Date.now(),
-  taskDone: false,
-  partnerTaskDone: false,
-  adsCount: 0
-};
-
-const formatSC = (value: number) =>
-  `${value.toFixed(4)} SC`;
 
 export default function DashboardPage() {
   const router = useRouter();
 
   const [username, setUsername] = useState("Usuario");
   const [avatarUrl, setAvatarUrl] = useState("");
-  const [state, setState] = useState<DemoState>(INITIAL_STATE);
+  const [balance, setBalance] = useState(0);
   const [ready, setReady] = useState(false);
+  const [walletError, setWalletError] = useState("");
+
+  const loadWallet = useCallback(async (userId: string) => {
+    const { data, error } = await supabase
+      .from("sg_wallets")
+      .select("balance")
+      .eq("user_id", userId)
+      .eq("wallet_type", "main")
+      .maybeSingle();
+
+    if (error) {
+      setWalletError("No se pudo consultar tu billetera.");
+      return;
+    }
+
+    if (!data) {
+      setWalletError("No se encontró tu billetera principal.");
+      return;
+    }
+
+    setWalletError("");
+    setBalance(Number(data.balance) || 0);
+  }, []);
 
   useEffect(() => {
     let active = true;
     let interval: ReturnType<typeof setInterval> | undefined;
-    let storageKey = "";
+    let userId = "";
 
     async function initialize() {
       const { data } = await supabase.auth.getSession();
@@ -54,6 +54,8 @@ export default function DashboardPage() {
         return;
       }
 
+      userId = user.id;
+
       const metadata = user.user_metadata || {};
 
       setUsername(
@@ -65,69 +67,18 @@ export default function DashboardPage() {
 
       setAvatarUrl(metadata.avatar_url || "");
 
-      storageKey = `sg_invest_demo_v1_${user.id}`;
-
-      let savedState = {
-        ...INITIAL_STATE,
-        lastTime: Date.now()
-      };
-
-      try {
-        const saved = localStorage.getItem(storageKey);
-
-        if (saved) {
-          const parsed = JSON.parse(saved);
-
-          savedState = {
-            ...INITIAL_STATE,
-            ...parsed,
-            deposit: Math.max(0, Number(parsed.deposit) || 0),
-            pending: Math.max(0, Number(parsed.pending) || 0),
-            bonusMonthly: Math.max(0, Number(parsed.bonusMonthly) || 0),
-            lastTime: Number(parsed.lastTime) || Date.now()
-          };
-        }
-      } catch {
-        savedState = {
-          ...INITIAL_STATE,
-          lastTime: Date.now()
-        };
-      }
+      await loadWallet(user.id);
 
       if (!active) return;
 
-      setState(savedState);
       setReady(true);
 
+      // Actualizar el saldo periódicamente.
       interval = setInterval(() => {
-        setState((previous) => {
-          const now = Date.now();
-
-          const elapsed = Math.min(
-            Math.max(0, now - previous.lastTime),
-            24 * 60 * 60 * 1000
-          );
-
-          const monthlyGeneration =
-            previous.deposit * 1.5 + previous.bonusMonthly;
-
-          const dailyGeneration = monthlyGeneration / 30;
-
-          const newPending =
-            previous.pending +
-            dailyGeneration * (elapsed / (24 * 60 * 60 * 1000));
-
-          const updated: DemoState = {
-            ...previous,
-            pending: newPending,
-            lastTime: now
-          };
-
-          localStorage.setItem(storageKey, JSON.stringify(updated));
-
-          return updated;
-        });
-      }, 1000);
+        if (active && userId) {
+          loadWallet(userId);
+        }
+      }, 10000);
     }
 
     initialize();
@@ -147,7 +98,7 @@ export default function DashboardPage() {
 
       subscription.unsubscribe();
     };
-  }, [router]);
+  }, [router, loadWallet]);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -160,6 +111,9 @@ export default function DashboardPage() {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
+
+  const formatSC = (value: number) =>
+    `${value.toFixed(2)} SC`;
 
   const navStyle = {
     color: "#64748b",
@@ -293,7 +247,7 @@ export default function DashboardPage() {
             cursor: "pointer"
           }}
         >
-          ♧
+          🔔
         </button>
       </header>
 
@@ -302,6 +256,8 @@ export default function DashboardPage() {
         margin: "auto",
         padding: "28px 5% 25px"
       }}>
+
+        {/* BILLETERA PRINCIPAL */}
 
         <div style={{
           marginTop: 5,
@@ -339,7 +295,7 @@ export default function DashboardPage() {
                 opacity: 0.9,
                 letterSpacing: 1
               }}>
-                CRÉDITO DISPONIBLE
+                BILLETERA PRINCIPAL
               </p>
 
               <h1 style={{
@@ -348,7 +304,7 @@ export default function DashboardPage() {
                 marginTop: 12,
                 overflowWrap: "anywhere"
               }}>
-                {formatSC(state.deposit)}
+                {formatSC(balance)}
               </h1>
 
               <p style={{
@@ -376,11 +332,25 @@ export default function DashboardPage() {
 
           </div>
 
+          {walletError && (
+            <p style={{
+              position: "relative",
+              fontSize: 12,
+              color: "#fff0c2",
+              marginTop: 12
+            }}>
+              {walletError}
+            </p>
+          )}
+
           <div style={{
             marginTop: 23,
             paddingTop: 17,
             borderTop: "1px solid rgba(255,255,255,0.25)",
-            position: "relative"
+            position: "relative",
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 10
           }}>
             <Link
               href="/bank"
@@ -388,19 +358,37 @@ export default function DashboardPage() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 9,
-                width: "100%",
-                padding: 15,
+                gap: 7,
+                padding: 14,
                 borderRadius: 14,
                 background: "#ffffff",
                 color: "#1762d5",
                 textDecoration: "none",
                 fontWeight: 900,
-                fontSize: 14
+                fontSize: 12
               }}
             >
-              <span style={{ fontSize: 19 }}>＋</span>
-              Agregar crédito
+              ＋ Agregar crédito
+            </Link>
+
+            <Link
+              href="/wallets"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 7,
+                padding: 14,
+                borderRadius: 14,
+                background: "rgba(255,255,255,0.18)",
+                border: "1px solid rgba(255,255,255,0.4)",
+                color: "#ffffff",
+                textDecoration: "none",
+                fontWeight: 900,
+                fontSize: 12
+              }}
+            >
+              ⇄ Transferir
             </Link>
           </div>
 
@@ -446,22 +434,13 @@ export default function DashboardPage() {
             justifyContent: "center",
             gap: 12
           }}>
-            <span style={{
-              fontSize: 34,
-              color: "#1762d5"
-            }}>
-              📈
-            </span>
-
-            <strong style={{ fontSize: 14 }}>
-              Inversiones
-            </strong>
-
+            <span style={{ fontSize: 34 }}>📈</span>
+            <strong style={{ fontSize: 14 }}>Inversiones</strong>
             <span style={{
               color: "#718096",
               fontSize: 11
             }}>
-              Explorar proyectos de demostración
+              Explorar simulaciones
             </span>
           </Link>
 
@@ -479,22 +458,13 @@ export default function DashboardPage() {
             justifyContent: "center",
             gap: 12
           }}>
-            <span style={{
-              fontSize: 34,
-              color: "#1762d5"
-            }}>
-              👥
-            </span>
-
-            <strong style={{ fontSize: 14 }}>
-              Amigos
-            </strong>
-
+            <span style={{ fontSize: 34 }}>👥</span>
+            <strong style={{ fontSize: 14 }}>Amigos</strong>
             <span style={{
               color: "#718096",
               fontSize: 11
             }}>
-              Conoce y comparte invitaciones
+              Comparte invitaciones
             </span>
           </Link>
 
@@ -512,17 +482,8 @@ export default function DashboardPage() {
             justifyContent: "center",
             gap: 12
           }}>
-            <span style={{
-              fontSize: 34,
-              color: "#1762d5"
-            }}>
-              ◷
-            </span>
-
-            <strong style={{ fontSize: 14 }}>
-              Historial
-            </strong>
-
+            <span style={{ fontSize: 34 }}>◷</span>
+            <strong style={{ fontSize: 14 }}>Historial</strong>
             <span style={{
               color: "#718096",
               fontSize: 11
@@ -545,17 +506,8 @@ export default function DashboardPage() {
             justifyContent: "center",
             gap: 12
           }}>
-            <span style={{
-              fontSize: 34,
-              color: "#1762d5"
-            }}>
-              ◎
-            </span>
-
-            <strong style={{ fontSize: 14 }}>
-              Perfil
-            </strong>
-
+            <span style={{ fontSize: 34 }}>◎</span>
+            <strong style={{ fontSize: 14 }}>Perfil</strong>
             <span style={{
               color: "#718096",
               fontSize: 11
@@ -575,9 +527,9 @@ export default function DashboardPage() {
           fontSize: 11,
           lineHeight: 1.7
         }}>
-          <strong>Modo de demostración:</strong> los saldos y
-          movimientos SC son simulados. No representan dinero
-          real ni inversiones reales.
+          <strong>Modo de demostración:</strong> los saldos SC
+          representan créditos ficticios. No son dinero real
+          ni representan inversiones financieras.
         </div>
 
         <button
@@ -590,7 +542,8 @@ export default function DashboardPage() {
             borderRadius: 13,
             background: "#ffffff",
             color: "#64748b",
-            fontWeight: 800
+            fontWeight: 800,
+            cursor: "pointer"
           }}
         >
           Cerrar sesión
@@ -626,7 +579,7 @@ export default function DashboardPage() {
         </Link>
 
         <Link href="/friends" style={navStyle}>
-          <span style={{ fontSize: 22 }}>♧</span>
+          <span style={{ fontSize: 22 }}>👥</span>
           Amigos
         </Link>
 
