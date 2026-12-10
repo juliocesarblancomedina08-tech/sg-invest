@@ -10,7 +10,8 @@ export default function BankPage() {
   const router = useRouter();
 
   const [ready, setReady] = useState(false);
-  const [selected, setSelected] = useState(true);
+  const [amount, setAmount] = useState("");
+  const [step, setStep] = useState<"selection" | "review" | "success">("selection");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -36,13 +37,31 @@ export default function BankPage() {
     };
   }, [router]);
 
-  function confirmMethod() {
-    if (!selected) {
-      setMessage("Selecciona un método primero.");
+  const value = Number(amount);
+  const validAmount =
+    amount.trim() !== "" &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= 1000;
+
+  function confirmAmount() {
+    if (!validAmount) {
+      setMessage("Introduce una cantidad válida entre 0.01 y 1,000.");
       return;
     }
 
-    setMessage("Método USDT (BEP20) seleccionado en modo demostración.");
+    setMessage("");
+    setStep("review");
+  }
+
+  function finishDemo() {
+    setStep("success");
+  }
+
+  function resetPage() {
+    setAmount("");
+    setMessage("");
+    setStep("selection");
   }
 
   if (!ready) {
@@ -59,6 +78,26 @@ export default function BankPage() {
       </main>
     );
   }
+
+  const panel = {
+    background: "linear-gradient(145deg, #102747, #0c203c)",
+    border: "1px solid rgba(93, 178, 255, 0.2)",
+    borderRadius: 20,
+    padding: 21,
+    boxShadow: "0 12px 30px rgba(0,0,0,0.16)"
+  } as const;
+
+  const primaryButton = {
+    width: "100%",
+    padding: 16,
+    border: 0,
+    borderRadius: 13,
+    background: "linear-gradient(100deg, #1475e5, #20b5ee)",
+    color: "#ffffff",
+    fontWeight: 900,
+    fontSize: 14,
+    cursor: "pointer"
+  } as const;
 
   return (
     <main style={{
@@ -108,153 +147,400 @@ export default function BankPage() {
       <section style={{
         maxWidth: 650,
         margin: "auto",
-        padding: "30px 5%"
+        padding: "28px 5%"
       }}>
 
-        <div style={{
-          padding: 22,
-          borderRadius: 20,
-          background: "linear-gradient(145deg, #102747, #0c203c)",
-          border: "1px solid rgba(93, 178, 255, 0.2)",
-          boxShadow: "0 12px 30px rgba(0,0,0,0.16)"
-        }}>
-
-          <p style={{
-            fontSize: 13,
-            color: "#63c5ff",
-            fontWeight: 900,
-            letterSpacing: 1.3,
-            marginBottom: 18
-          }}>
-            SELECCIONE MÉTODO DE PAGO
-          </p>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSelected(true);
-              setMessage("");
-            }}
-            style={{
-              width: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: 19,
-              borderRadius: 16,
-              background: selected
-                ? "linear-gradient(120deg, #123b63, #174b78)"
-                : "#102747",
-              border: selected
-                ? "1px solid #35baff"
-                : "1px solid #31577e",
-              color: "#ffffff",
-              cursor: "pointer",
-              textAlign: "left"
-            }}
-          >
-            <span style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 13
-            }}>
-              <span style={{
-                width: 45,
-                height: 45,
-                display: "grid",
-                placeItems: "center",
-                borderRadius: 12,
-                background: "rgba(40, 190, 150, 0.14)",
-                color: "#50e0b1",
-                fontSize: 23,
-                fontWeight: 900
+        {step === "selection" && (
+          <>
+            <div style={panel}>
+              <p style={{
+                fontSize: 12,
+                color: "#63c5ff",
+                fontWeight: 900,
+                letterSpacing: 1.4,
+                marginBottom: 17
               }}>
-                ₮
-              </span>
+                SELECCIONE MÉTODO DE PAGO
+              </p>
 
-              <span>
-                <strong style={{
-                  display: "block",
-                  fontSize: 16
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: 17,
+                borderRadius: 15,
+                background: "#153e65",
+                border: "1px solid #35baff"
+              }}>
+                <div style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 13
                 }}>
-                  USDT (BEP20)
-                </strong>
+                  <div style={{
+                    width: 45,
+                    height: 45,
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: 12,
+                    background: "rgba(40,190,150,0.14)",
+                    color: "#50e0b1",
+                    fontSize: 23,
+                    fontWeight: 900
+                  }}>
+                    ₮
+                  </div>
 
-                <small style={{
-                  display: "block",
-                  color: "#9db9d7",
-                  marginTop: 5,
-                  fontSize: 11
-                }}>
-                  Método seleccionado
-                </small>
-              </span>
-            </span>
+                  <div>
+                    <strong style={{ fontSize: 16 }}>
+                      USDT (BEP20)
+                    </strong>
+                    <p style={{
+                      color: "#9db9d7",
+                      fontSize: 11,
+                      marginTop: 5
+                    }}>
+                      Método seleccionado
+                    </p>
+                  </div>
+                </div>
 
-            <span style={{
-              width: 22,
-              height: 22,
-              borderRadius: "50%",
-              border: "2px solid #50caff",
-              display: "grid",
-              placeItems: "center"
-            }}>
-              {selected && (
                 <span style={{
-                  width: 11,
-                  height: 11,
-                  borderRadius: "50%",
-                  background: "#50caff"
-                }} />
-              )}
-            </span>
-          </button>
+                  color: "#50caff",
+                  fontSize: 21
+                }}>
+                  ✓
+                </span>
+              </div>
+            </div>
 
-          <button
-            type="button"
-            onClick={confirmMethod}
-            style={{
-              width: "100%",
-              marginTop: 22,
-              padding: 16,
-              border: 0,
-              borderRadius: 13,
-              background: "linear-gradient(100deg, #1475e5, #20b5ee)",
-              color: "#ffffff",
-              fontWeight: 900,
-              fontSize: 14,
-              cursor: "pointer",
-              boxShadow: "0 8px 20px rgba(20, 117, 229, 0.2)"
-            }}
-          >
-            CONFIRMAR
-          </button>
-
-          {message && (
-            <p style={{
-              marginTop: 15,
-              padding: 12,
-              borderRadius: 10,
-              background: "rgba(36, 157, 222, 0.12)",
-              color: "#8ed6ff",
-              fontSize: 12,
-              fontWeight: 700,
-              lineHeight: 1.6
+            <div style={{
+              ...panel,
+              marginTop: 20
             }}>
-              {message}
+              <p style={{
+                fontSize: 12,
+                color: "#63c5ff",
+                fontWeight: 900,
+                letterSpacing: 1.2,
+                marginBottom: 17
+              }}>
+                RESUMEN DE LA OPERACIÓN
+              </p>
+
+              <div style={{
+                padding: 18,
+                borderRadius: 15,
+                background: "#081a31",
+                border: "1px solid #28517b"
+              }}>
+                <h2 style={{
+                  fontSize: 29,
+                  fontWeight: 900,
+                  color: "#ffffff"
+                }}>
+                  {validAmount ? value.toFixed(2) : "0.00"} USDT
+                </h2>
+
+                <p style={{
+                  fontSize: 11,
+                  color: "#9bb5d3",
+                  marginTop: 5
+                }}>
+                  USDT BEP20 a enviar (demostración)
+                </p>
+
+                <div style={{
+                  height: 1,
+                  background: "#315477",
+                  margin: "17px 0"
+                }} />
+
+                <p style={{
+                  fontSize: 12,
+                  color: "#9bb5d3"
+                }}>
+                  Recibes
+                </p>
+
+                <h2 style={{
+                  fontSize: 29,
+                  fontWeight: 900,
+                  color: "#50d9b0",
+                  marginTop: 6
+                }}>
+                  {validAmount ? value.toFixed(2) : "0.00"} SC
+                </h2>
+              </div>
+
+              <label style={{
+                display: "block",
+                marginTop: 21,
+                marginBottom: 9,
+                fontSize: 13,
+                fontWeight: 800
+              }}>
+                Cantidad que deseas enviar
+              </label>
+
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                border: "1px solid #31577e",
+                borderRadius: 13,
+                background: "#081a31",
+                padding: "0 14px"
+              }}>
+                <input
+                  type="number"
+                  min="0.01"
+                  max="1000"
+                  step="0.01"
+                  value={amount}
+                  onChange={(event) => {
+                    setAmount(event.target.value);
+                    setMessage("");
+                  }}
+                  placeholder="Ejemplo: 10"
+                  style={{
+                    width: "100%",
+                    padding: 16,
+                    border: 0,
+                    outline: "none",
+                    background: "transparent",
+                    color: "#ffffff",
+                    fontSize: 17,
+                    fontWeight: 700
+                  }}
+                />
+
+                <strong style={{
+                  color: "#62c7ff",
+                  fontSize: 13
+                }}>
+                  USDT
+                </strong>
+              </div>
+
+              <p style={{
+                color: "#7896b8",
+                fontSize: 10,
+                marginTop: 9
+              }}>
+                Límite de demostración: 0.01 a 1,000 USDT.
+              </p>
+
+              {message && (
+                <p style={{
+                  color: "#ff9ba5",
+                  fontSize: 12,
+                  marginTop: 12,
+                  fontWeight: 700
+                }}>
+                  {message}
+                </p>
+              )}
+
+              <button
+                onClick={confirmAmount}
+                style={{
+                  ...primaryButton,
+                  marginTop: 21
+                }}
+              >
+                CONFIRMAR
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === "review" && (
+          <div style={panel}>
+            <div style={{
+              textAlign: "center",
+              fontSize: 35,
+              marginBottom: 12
+            }}>
+              <span style={{ color: "#50caff" }}>◎</span>
+            </div>
+
+            <h2 style={{
+              textAlign: "center",
+              fontSize: 21,
+              fontWeight: 900
+            }}>
+              Revisar operación
+            </h2>
+
+            <p style={{
+              textAlign: "center",
+              color: "#9bb5d3",
+              fontSize: 12,
+              marginTop: 8
+            }}>
+              Comprueba los datos de tu demostración.
             </p>
-          )}
-        </div>
+
+            <div style={{
+              marginTop: 24,
+              padding: 17,
+              borderRadius: 14,
+              background: "#081a31"
+            }}>
+              <p style={{ color: "#9bb5d3", fontSize: 12 }}>
+                Método seleccionado
+              </p>
+              <strong style={{
+                display: "block",
+                marginTop: 7,
+                fontSize: 16
+              }}>
+                USDT (BEP20)
+              </strong>
+
+              <div style={{
+                height: 1,
+                background: "#315477",
+                margin: "17px 0"
+              }} />
+
+              <p style={{ color: "#9bb5d3", fontSize: 12 }}>
+                Cantidad ilustrativa
+              </p>
+              <h2 style={{
+                color: "#ffffff",
+                fontSize: 25,
+                marginTop: 6
+              }}>
+                {value.toFixed(2)} USDT
+              </h2>
+
+              <div style={{
+                height: 1,
+                background: "#315477",
+                margin: "17px 0"
+              }} />
+
+              <p style={{ color: "#9bb5d3", fontSize: 12 }}>
+                Recibirías en la simulación
+              </p>
+              <h2 style={{
+                color: "#50d9b0",
+                fontSize: 25,
+                marginTop: 6
+              }}>
+                {value.toFixed(2)} SC
+              </h2>
+            </div>
+
+            <button
+              onClick={finishDemo}
+              style={{
+                ...primaryButton,
+                marginTop: 22
+              }}
+            >
+              CONFIRMAR DEMOSTRACIÓN
+            </button>
+
+            <button
+              onClick={() => setStep("selection")}
+              style={{
+                width: "100%",
+                marginTop: 11,
+                padding: 15,
+                borderRadius: 13,
+                border: "1px solid #31577e",
+                background: "#122d4d",
+                color: "#9bd5ff",
+                fontWeight: 900,
+                cursor: "pointer"
+              }}
+            >
+              ← VOLVER Y EDITAR
+            </button>
+          </div>
+        )}
+
+        {step === "success" && (
+          <div style={{
+            ...panel,
+            textAlign: "center"
+          }}>
+            <div style={{
+              width: 65,
+              height: 65,
+              margin: "0 auto 17px",
+              display: "grid",
+              placeItems: "center",
+              borderRadius: "50%",
+              background: "rgba(80,217,176,0.13)",
+              color: "#50d9b0",
+              fontSize: 32
+            }}>
+              ✓
+            </div>
+
+            <h2 style={{
+              fontSize: 22,
+              fontWeight: 900
+            }}>
+              Demostración confirmada
+            </h2>
+
+            <p style={{
+              color: "#9bb5d3",
+              fontSize: 13,
+              marginTop: 12,
+              lineHeight: 1.7
+            }}>
+              Has confirmado la selección de USDT (BEP20)
+              en modo demostración.
+            </p>
+
+            <div style={{
+              marginTop: 22,
+              padding: 18,
+              borderRadius: 14,
+              background: "#081a31"
+            }}>
+              <h2 style={{
+                color: "#50d9b0",
+                fontSize: 27
+              }}>
+                {value.toFixed(2)} SC
+              </h2>
+              <p style={{
+                color: "#9bb5d3",
+                fontSize: 11,
+                marginTop: 6
+              }}>
+                Cantidad ilustrativa
+              </p>
+            </div>
+
+            <button
+              onClick={resetPage}
+              style={{
+                ...primaryButton,
+                marginTop: 22
+              }}
+            >
+              VOLVER AL BANCO
+            </button>
+          </div>
+        )}
 
         <p style={{
-          marginTop: 18,
+          marginTop: 20,
           color: "#7896b8",
           fontSize: 11,
-          lineHeight: 1.7,
+          lineHeight: 1.8,
           textAlign: "center"
         }}>
-          Pantalla de demostración. No se procesan pagos reales
-          ni transferencias de criptomonedas. SC es una moneda ficticia.
+          SG INVEST utiliza Silver Coin (SC) ficticios.
+          Esta pantalla es una simulación educativa:
+          no recibe criptomonedas ni procesa pagos reales.
         </p>
       </section>
 
