@@ -93,7 +93,7 @@ export default function AutomaticInvestmentPage() {
       if (!active) return;
 
       if (walletResult.error) {
-        setError("No se pudo cargar el saldo de la billetera automática.");
+        setError("No se pudo cargar el crédito actual.");
       } else {
         setBalance(Number(walletResult.data?.balance || 0));
       }
@@ -149,7 +149,7 @@ export default function AutomaticInvestmentPage() {
     }
 
     if (selectedAmount > balance) {
-      setError("No tienes suficiente saldo en tu billetera automática.");
+      setError("No tienes suficiente crédito actual.");
       return;
     }
 
@@ -180,29 +180,17 @@ export default function AutomaticInvestmentPage() {
           </div>
         </header>
 
-        <section className="hero">
-          <div className="hero-content">
-            <span className="hero-tag">SISTEMA AUTOMÁTICO</span>
-            <h2>Haz crecer tu simulación</h2>
-            <p>
-              Consulta tus simulaciones y calcula resultados estimados con
-              Silver Coin.
-            </p>
-          </div>
-          <div className="hero-icon">↗</div>
-        </section>
-
         <section className="stats">
           <article className="stat-card">
-            <span>CAPITAL SIMULADO</span>
+            <span>CAPITAL INVERTIDO</span>
             <strong>{loading ? "..." : formatSC(totalInvested)} SC</strong>
-            <small>En simulaciones activas</small>
+            <small>Capital en simulaciones activas</small>
           </article>
 
           <article className="stat-card wallet-stat">
-            <span>BILLETERA AUTOMÁTICA</span>
+            <span>CRÉDITO ACTUAL</span>
             <strong>{loading ? "..." : formatSC(balance)} SC</strong>
-            <small>Saldo disponible para simulación</small>
+            <small>Saldo disponible en tu billetera automática</small>
           </article>
         </section>
 
@@ -230,6 +218,7 @@ export default function AutomaticInvestmentPage() {
                 <span className="card-label">NUEVA SIMULACIÓN</span>
                 <h2>Calculadora de inversión</h2>
               </div>
+
               <button
                 className="close-button"
                 onClick={() => setShowInvestForm(false)}
@@ -255,7 +244,7 @@ export default function AutomaticInvestmentPage() {
             </div>
 
             <p className="available">
-              Disponible: {formatSC(balance)} SC
+              Crédito actual: {formatSC(balance)} SC
             </p>
 
             <div className="calculation">
@@ -302,6 +291,7 @@ export default function AutomaticInvestmentPage() {
               <span className="card-label">TU ACTIVIDAD</span>
               <h2>Simulaciones activas</h2>
             </div>
+
             <span className="count">
               {investments.length} ACTIVAS
             </span>
@@ -332,6 +322,7 @@ export default function AutomaticInvestmentPage() {
                         <span className="card-label">CAPITAL SIMULADO</span>
                         <h3>{formatSC(principal)} SC</h3>
                       </div>
+
                       <span className="active-badge">ACTIVA</span>
                     </div>
 
@@ -342,12 +333,14 @@ export default function AutomaticInvestmentPage() {
                           {(Number(investment.rate) * 100).toFixed(0)}%
                         </strong>
                       </div>
+
                       <div>
                         <span>Ganancia estimada</span>
                         <strong className="profit">
                           +{formatSC(profit)} SC
                         </strong>
                       </div>
+
                       <div>
                         <span>Total estimado</span>
                         <strong>
@@ -485,52 +478,6 @@ export default function AutomaticInvestmentPage() {
         h1 {
           margin: 5px 0 0;
           font-size: clamp(15px, 3vw, 21px);
-          font-weight: 900;
-        }
-
-        .hero {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 15px;
-          padding: 27px;
-          margin-bottom: 18px;
-          border: 1px solid #28517c;
-          border-radius: 20px;
-          background: linear-gradient(120deg, #12355c, #10243e 75%);
-          box-shadow: 0 15px 35px #0003;
-        }
-
-        .hero-tag {
-          color: #7ec5ff;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 1.4px;
-        }
-
-        .hero h2 {
-          margin: 10px 0 7px;
-          font-size: clamp(22px, 4vw, 30px);
-        }
-
-        .hero p {
-          max-width: 480px;
-          margin: 0;
-          color: #b5c9df;
-          font-size: 13px;
-          line-height: 1.6;
-        }
-
-        .hero-icon {
-          width: 65px;
-          height: 65px;
-          display: grid;
-          place-items: center;
-          flex-shrink: 0;
-          border-radius: 18px;
-          background: #2563a5;
-          color: #d7edff;
-          font-size: 37px;
           font-weight: 900;
         }
 
@@ -917,16 +864,6 @@ export default function AutomaticInvestmentPage() {
             padding: 0 10px;
             gap: 6px;
             font-size: 9px;
-          }
-
-          .hero {
-            padding: 20px;
-          }
-
-          .hero-icon {
-            width: 48px;
-            height: 48px;
-            font-size: 28px;
           }
 
           .stat-card {
