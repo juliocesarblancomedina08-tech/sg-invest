@@ -33,9 +33,7 @@ export default function LoginPage() {
         });
 
       if (loginError) {
-        setError(
-          "No se pudo iniciar sesión. Revisa tu correo y contraseña."
-        );
+        setError("No se pudo iniciar sesión. Revisa tu correo y contraseña.");
         return;
       }
 
@@ -49,68 +47,61 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen relative overflow-hidden flex items-center justify-center px-5 py-10 bg-[#06132b] text-white">
+    <main className="relative min-h-screen overflow-hidden flex items-center justify-center px-5 py-10 bg-[#06132b] text-white">
 
-      {/* Fondo tecnológico */}
-      <div
-        className="absolute inset-0 bg-cover bg-center opacity-40"
-        style={{
-          backgroundImage: "url('/forex-background.jpg')",
-        }}
-      />
+      {/* Fondo azul tecnológico */}
+      <div className="absolute inset-0 bg-gradient-to-br from-[#06132b] via-[#0b2450] to-[#07152f]" />
 
-      <div className="absolute inset-0 bg-gradient-to-b from-[#06132b]/80 via-[#06132b]/90 to-[#100d35]/95" />
-
-      <div className="absolute w-72 h-72 rounded-full bg-cyan-500/20 blur-[110px] -top-20 -left-24" />
-      <div className="absolute w-72 h-72 rounded-full bg-purple-600/20 blur-[110px] -bottom-20 -right-24" />
+      <div className="absolute w-80 h-80 rounded-full bg-blue-600/20 blur-[120px] -top-24 -left-24" />
+      <div className="absolute w-80 h-80 rounded-full bg-cyan-400/15 blur-[120px] -bottom-24 -right-24" />
 
       <section className="relative z-10 w-full max-w-md">
 
-        {/* Encabezado */}
-        <div className="text-center mb-7">
+        {/* ENCABEZADO */}
+        <div className="text-center mb-8">
 
-          <p className="text-cyan-300 text-xs font-bold tracking-[4px] mb-6">
+          <p className="text-cyan-300 text-xs font-black tracking-[4px] mb-7">
             INICIO DE SESIÓN
           </p>
 
-          {/* Espacio para el logotipo */}
-          <div className="w-28 h-28 mx-auto mb-4 rounded-3xl border border-cyan-300/30 bg-[#071b3c]/80 backdrop-blur-xl shadow-[0_0_35px_rgba(0,220,255,0.15)] flex items-center justify-center overflow-hidden p-3">
+          {/* LOGOTIPO */}
+          <div className="w-28 h-28 mx-auto mb-5 rounded-[25px] bg-gradient-to-br from-[#3989ff] via-[#1762d5] to-[#10449e] border border-blue-300/40 shadow-[0_0_40px_rgba(30,120,255,0.35)] flex items-center justify-center p-3">
 
             <img
               src="/sg-invest-logo.png"
-              alt="Logotipo SG INVEST"
+              alt="Logo SG INVEST"
               className="w-full h-full object-contain"
             />
 
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-black tracking-[4px]">
+          <h1 className="text-4xl font-black tracking-[4px] text-white">
             SG-INVEST
           </h1>
 
-          <p className="text-cyan-200/70 text-xs tracking-[3px] mt-2">
+          <p className="text-cyan-300 text-xs font-semibold tracking-[3px] mt-3">
             SILVER COIN · SC
           </p>
 
-          <p className="text-slate-300 text-sm mt-5">
+          <p className="text-blue-100/75 text-sm mt-5">
             Bienvenido de nuevo. Accede a tu cuenta.
           </p>
 
         </div>
 
-        {/* Formulario */}
-        <div className="rounded-3xl border border-cyan-300/20 bg-[#071a38]/90 backdrop-blur-xl p-6 sm:p-9 shadow-2xl shadow-black/30">
+        {/* FORMULARIO */}
+        <div className="rounded-[25px] border border-blue-300/20 bg-[#0b2042]/90 backdrop-blur-xl p-6 sm:p-9 shadow-2xl shadow-black/40">
 
           <form onSubmit={handleLogin} className="space-y-6">
 
             <div>
-              <label className="block text-sm font-semibold text-cyan-100 mb-2">
+              <label className="block text-sm font-bold text-blue-100 mb-2">
                 Correo electrónico
               </label>
 
               <input
                 type="email"
-                className="w-full h-13 rounded-xl border border-cyan-300/20 bg-[#03132d] px-4 py-4 text-white placeholder-slate-500 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
+                className="w-full rounded-xl border border-blue-300/20 bg-[#06152f] px-4 py-4 text-white placeholder-blue-200/40 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
                 placeholder="Tu correo electrónico"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -120,13 +111,13 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-cyan-100 mb-2">
+              <label className="block text-sm font-bold text-blue-100 mb-2">
                 Contraseña
               </label>
 
               <input
                 type="password"
-                className="w-full rounded-xl border border-cyan-300/20 bg-[#03132d] px-4 py-4 text-white placeholder-slate-500 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
+                className="w-full rounded-xl border border-blue-300/20 bg-[#06152f] px-4 py-4 text-white placeholder-blue-200/40 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
                 placeholder="Tu contraseña"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -144,7 +135,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl py-4 font-black tracking-wider text-[#04162b] bg-gradient-to-r from-cyan-400 to-blue-400 shadow-lg shadow-cyan-500/20 transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full rounded-xl py-4 font-black tracking-wider text-white bg-gradient-to-r from-[#1762d5] via-[#087cff] to-[#00bfc9] shadow-lg shadow-blue-500/25 transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? "INICIANDO SESIÓN..." : "ENTRAR A SG INVEST"}
             </button>
@@ -152,36 +143,38 @@ export default function LoginPage() {
           </form>
 
           <div className="flex items-center gap-4 my-7">
-            <div className="flex-1 h-px bg-cyan-200/15" />
-            <span className="text-xs text-slate-500">O</span>
-            <div className="flex-1 h-px bg-cyan-200/15" />
+            <div className="flex-1 h-px bg-blue-200/15" />
+            <span className="text-xs text-blue-200/50">O</span>
+            <div className="flex-1 h-px bg-blue-200/15" />
           </div>
 
-          <p className="text-center text-sm text-slate-300">
+          <p className="text-center text-sm text-blue-100/75">
             ¿Todavía no tienes una cuenta?
           </p>
 
           <Link
             href="/registro"
-            className="block text-center font-bold text-cyan-300 mt-3 hover:text-white transition"
+            className="block text-center font-black text-cyan-300 mt-3 hover:text-white transition"
           >
             CREAR UNA CUENTA →
           </Link>
 
         </div>
 
-        {/* Pie */}
+        {/* PIE */}
         <div className="text-center mt-7">
+
           <Link
             href="/"
-            className="text-sm text-cyan-200/70 hover:text-white transition"
+            className="text-sm text-blue-200/70 hover:text-cyan-300 transition"
           >
             ← Volver al inicio
           </Link>
 
-          <p className="text-[10px] text-slate-500 mt-5">
+          <p className="text-[10px] text-blue-200/40 mt-5">
             SG INVEST · Silver Coin (SC) · Simulación educativa
           </p>
+
         </div>
 
       </section>
