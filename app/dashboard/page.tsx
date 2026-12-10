@@ -4,19 +4,21 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { useTheme } from "../theme-provider";
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === "dark";
 
   const [username, setUsername] = useState("Usuario");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [balance, setBalance] = useState(0);
   const [ready, setReady] = useState(false);
   const [walletError, setWalletError] = useState("");
-  
-  // NUEVO ESTADO: Controla si hay notificaciones (por defecto falso)
   const [hasNotifications, setHasNotifications] = useState(false);
 
+  // 1. FUNCIÓN PARA CARGAR LA BILLETERA
   const loadWallet = useCallback(async (userId: string) => {
     const { data, error } = await supabase
       .from("sg_wallets")
@@ -39,6 +41,7 @@ export default function DashboardPage() {
     setBalance(Number(data.balance) || 0);
   }, []);
 
+  // 2. EFECTO DE CARGA INICIAL Y ACTUALIZACIÓN CADA 10 SEGUNDOS
   useEffect(() => {
     let active = true;
     let interval: ReturnType<typeof setInterval> | undefined;
@@ -75,6 +78,7 @@ export default function DashboardPage() {
 
       setReady(true);
 
+      // Actualizar el saldo periódicamente cada 10s
       interval = setInterval(() => {
         if (active && userId) {
           loadWallet(userId);
@@ -94,13 +98,12 @@ export default function DashboardPage() {
 
     return () => {
       active = false;
-
       if (interval) clearInterval(interval);
-
       subscription.unsubscribe();
     };
   }, [router, loadWallet]);
 
+  // 3. CERRAR SESIÓN
   async function logout() {
     await supabase.auth.signOut();
     router.replace("/login");
@@ -113,11 +116,11 @@ export default function DashboardPage() {
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
 
-  const formatSC = (value: number) =>
-    `${value.toFixed(2)} SC`;
+  const formatSC = (value: number) => `${value.toFixed(2)} SC`;
 
+  // 4. ESTILOS DINÁMICOS (TypeScript-safe)
   const navStyle = {
-    color: "#64748b",
+    color: isDark ? "#A9B8CC" : "#64748b",
     textDecoration: "none",
     display: "flex",
     flexDirection: "column" as const,
@@ -131,13 +134,19 @@ export default function DashboardPage() {
 
   const quickCard = {
     textDecoration: "none",
-    color: "#102B59",
-    background: "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
-    border: "1px solid rgba(190,215,250,0.75)",
+    color: isDark ? "#E8EEF8" : "#102B59",
+    background: isDark
+      ? "linear-gradient(145deg, #202D40, #172233)"
+      : "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
+    border: isDark
+      ? "1px solid #34445B"
+      : "1px solid rgba(190,215,250,0.75)",
     borderRadius: 25,
     padding: "19px 15px",
     minHeight: 145,
-    boxShadow: "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
+    boxShadow: isDark
+      ? "0 12px 25px rgba(0,0,0,0.22)"
+      : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
     display: "flex",
     alignItems: "center",
     gap: 13,
@@ -145,31 +154,40 @@ export default function DashboardPage() {
     overflow: "hidden"
   };
 
+  // 5. PANTALLA DE CARGA
   if (!ready) {
     return (
       <main style={{
         minHeight: "100vh",
         display: "grid",
         placeItems: "center",
-        background: "#EDF5FF",
-        color: "#1762d5",
-        fontWeight: 800
+        background: isDark ? "#101722" : "#EDF5FF",
+        color: isDark ? "#8BB8FF" : "#1762d5",
+        fontWeight: 800,
+        fontFamily: "Arial, Helvetica, sans-serif"
       }}>
         CARGANDO SG INVEST...
       </main>
     );
   }
 
+  // 6. RENDERIZADO PRINCIPAL
   return (
     <main style={{
       minHeight: "100vh",
       paddingBottom: 120,
-      background: `
-        radial-gradient(ellipse at 5% 5%, rgba(65,150,255,0.20), transparent 35%),
-        radial-gradient(ellipse at 95% 35%, rgba(100,150,255,0.14), transparent 35%),
-        linear-gradient(145deg, #EAF3FF 0%, #F5F9FF 48%, #E5F0FF 100%)
-      `,
-      color: "#102B59",
+      background: isDark
+        ? `
+          radial-gradient(ellipse at 5% 5%, rgba(35,95,180,0.16), transparent 35%),
+          radial-gradient(ellipse at 95% 35%, rgba(60,100,180,0.10), transparent 35%),
+          linear-gradient(145deg, #101722 0%, #151F2D 48%, #101722 100%)
+        `
+        : `
+          radial-gradient(ellipse at 5% 5%, rgba(65,150,255,0.20), transparent 35%),
+          radial-gradient(ellipse at 95% 35%, rgba(100,150,255,0.14), transparent 35%),
+          linear-gradient(145deg, #EAF3FF 0%, #F5F9FF 48%, #E5F0FF 100%)
+        `,
+      color: isDark ? "#E8EEF8" : "#102B59",
       fontFamily: "Arial, Helvetica, sans-serif",
       position: "relative",
       overflowX: "hidden"
@@ -182,7 +200,9 @@ export default function DashboardPage() {
         left: 0,
         right: 0,
         height: 230,
-        background: "linear-gradient(125deg, rgba(255,255,255,0.65), rgba(75,155,255,0.12))",
+        background: isDark
+          ? "linear-gradient(125deg, rgba(80,120,180,0.10), rgba(75,155,255,0.04))"
+          : "linear-gradient(125deg, rgba(255,255,255,0.65), rgba(75,155,255,0.12))",
         clipPath: "polygon(0 0, 100% 0, 100% 55%, 55% 100%, 0 55%)",
         pointerEvents: "none"
       }} />
@@ -195,8 +215,8 @@ export default function DashboardPage() {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        background: "rgba(255,255,255,0.60)",
-        borderBottom: "1px solid rgba(190,210,240,0.65)",
+        background: isDark ? "rgba(20,29,43,0.78)" : "rgba(255,255,255,0.60)",
+        borderBottom: isDark ? "1px solid #303D50" : "1px solid rgba(190,210,240,0.65)",
         backdropFilter: "blur(16px)",
         WebkitBackdropFilter: "blur(16px)"
       }}>
@@ -212,6 +232,7 @@ export default function DashboardPage() {
           }}
         >
           {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={avatarUrl}
               alt="Foto de perfil"
@@ -220,7 +241,7 @@ export default function DashboardPage() {
                 height: 54,
                 borderRadius: "50%",
                 objectFit: "cover",
-                border: "3px solid #FFFFFF",
+                border: isDark ? "3px solid #303D50" : "3px solid #FFFFFF",
                 boxShadow: "0 5px 15px rgba(30,90,180,0.20)"
               }}
             />
@@ -236,7 +257,7 @@ export default function DashboardPage() {
               placeItems: "center",
               fontSize: 18,
               fontWeight: 900,
-              border: "3px solid #FFFFFF",
+              border: isDark ? "3px solid #303D50" : "3px solid #FFFFFF",
               boxShadow: "0 5px 15px rgba(30,90,180,0.20)"
             }}>
               {initials || "U"}
@@ -244,12 +265,16 @@ export default function DashboardPage() {
           )}
 
           <div style={{ minWidth: 0 }}>
-            <div style={{ color: "#526D96", fontSize: 12, marginBottom: 2 }}>
+            <div style={{
+              color: isDark ? "#A9B8CC" : "#526D96",
+              fontSize: 12,
+              marginBottom: 2
+            }}>
               Bienvenido
             </div>
 
             <div style={{
-              color: "#102B59",
+              color: isDark ? "#F1F5FB" : "#102B59",
               fontSize: 19,
               fontWeight: 900,
               overflow: "hidden",
@@ -281,41 +306,66 @@ export default function DashboardPage() {
           </div>
         </Link>
 
-        <button
-          type="button"
-          aria-label="Notificaciones"
-          onClick={() => router.push("/notifications")}
-          style={{
-            width: 48,
-            height: 48,
-            flexShrink: 0,
-            borderRadius: 17,
-            border: "1px solid #FFFFFF",
-            background: "rgba(255,255,255,0.95)",
-            color: "#1762d5",
-            fontSize: 22,
-            cursor: "pointer",
-            boxShadow: "0 6px 18px rgba(30,90,180,0.10)",
-            position: "relative",
-            display: "grid",
-            placeItems: "center"
-          }}
-        >
-          🔔
-          {/* CORRECCIÓN: El punto rojo solo se muestra si hasNotifications es true */}
-          {hasNotifications && (
-            <span style={{
-              position: "absolute",
-              top: 8,
-              right: 8,
-              width: 10,
-              height: 10,
-              borderRadius: "50%",
-              background: "#FF3B30",
-              border: "2px solid #FFFFFF"
-            }} />
-          )}
-        </button>
+        {/* BOTONES DEL ENCABEZADO (TEMA Y NOTIFICACIONES) */}
+        <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
+
+          <button
+            type="button"
+            aria-label={isDark ? "Activar modo claro" : "Activar modo oscuro"}
+            onClick={toggleTheme}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 17,
+              border: isDark ? "1px solid #394A62" : "1px solid #FFFFFF",
+              background: isDark ? "#202D40" : "rgba(255,255,255,0.95)",
+              color: isDark ? "#FFD76A" : "#1762D5",
+              fontSize: 23,
+              cursor: "pointer",
+              boxShadow: isDark ? "0 6px 18px rgba(0,0,0,0.22)" : "0 6px 18px rgba(30,90,180,0.10)",
+              display: "grid",
+              placeItems: "center",
+              transition: "all 0.2s ease"
+            }}
+          >
+            {isDark ? "☀️" : "🌙"}
+          </button>
+
+          <button
+            type="button"
+            aria-label="Notificaciones"
+            onClick={() => router.push("/notifications")}
+            style={{
+              width: 48,
+              height: 48,
+              flexShrink: 0,
+              borderRadius: 17,
+              border: isDark ? "1px solid #394A62" : "1px solid #FFFFFF",
+              background: isDark ? "#202D40" : "rgba(255,255,255,0.95)",
+              color: isDark ? "#A9C9FF" : "#1762d5",
+              fontSize: 22,
+              cursor: "pointer",
+              boxShadow: isDark ? "0 6px 18px rgba(0,0,0,0.22)" : "0 6px 18px rgba(30,90,180,0.10)",
+              position: "relative",
+              display: "grid",
+              placeItems: "center"
+            }}
+          >
+            🔔
+            {hasNotifications && (
+              <span style={{
+                position: "absolute",
+                top: 8,
+                right: 8,
+                width: 10,
+                height: 10,
+                borderRadius: "50%",
+                background: "#FF3B30",
+                border: isDark ? "2px solid #202D40" : "2px solid #FFFFFF"
+              }} />
+            )}
+          </button>
+        </div>
       </header>
 
       <section style={{
@@ -337,63 +387,19 @@ export default function DashboardPage() {
           position: "relative",
           overflow: "hidden"
         }}>
+          {/* Reflejos decorativos */}
+          <div style={{ position: "absolute", width: 240, height: 240, borderRadius: "50%", background: "rgba(0,153,255,0.16)", right: -100, top: -110, pointerEvents: "none" }} />
+          <div style={{ position: "absolute", width: 170, height: 170, borderRadius: "50%", background: "rgba(0,190,255,0.10)", right: 25, bottom: -120, pointerEvents: "none" }} />
 
-          <div style={{
-            position: "absolute",
-            width: 240,
-            height: 240,
-            borderRadius: "50%",
-            background: "rgba(0,153,255,0.16)",
-            right: -100,
-            top: -110,
-            pointerEvents: "none"
-          }} />
-
-          <div style={{
-            position: "absolute",
-            width: 170,
-            height: 170,
-            borderRadius: "50%",
-            background: "rgba(0,190,255,0.10)",
-            right: 25,
-            bottom: -120,
-            pointerEvents: "none"
-          }} />
-
-          <div style={{
-            position: "relative",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12
-          }}>
-
+          <div style={{ position: "relative", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <p style={{
-                fontSize: 13,
-                fontWeight: 800,
-                opacity: 0.95,
-                letterSpacing: 1.2,
-                margin: 0
-              }}>
+              <p style={{ fontSize: 13, fontWeight: 800, opacity: 0.95, letterSpacing: 1.2, margin: 0 }}>
                 BILLETERA PRINCIPAL
               </p>
-
-              <h1 style={{
-                fontSize: "clamp(32px, 7vw, 46px)",
-                fontWeight: 900,
-                margin: "17px 0 5px",
-                letterSpacing: -1,
-                overflowWrap: "anywhere"
-              }}>
+              <h1 style={{ fontSize: "clamp(32px, 7vw, 46px)", fontWeight: 900, margin: "17px 0 5px", letterSpacing: -1, overflowWrap: "anywhere" }}>
                 {formatSC(balance)}
               </h1>
-
-              <p style={{
-                fontSize: 13,
-                margin: 0,
-                opacity: 0.80
-              }}>
+              <p style={{ fontSize: 13, margin: 0, opacity: 0.80 }}>
                 Silver Coin · SC
               </p>
             </div>
@@ -409,21 +415,11 @@ export default function DashboardPage() {
               placeItems: "center",
               boxShadow: "inset 0 1px 8px rgba(255,255,255,0.15), 0 8px 20px rgba(0,30,90,0.15)"
             }}>
-              <svg
-                width="72"
-                height="72"
-                viewBox="0 0 64 64"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <rect x="8" y="17" width="48" height="35" rx="8"
-                  fill="#B9DFFF" stroke="#FFFFFF" strokeWidth="2"/>
+              <svg width="72" height="72" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="8" y="17" width="48" height="35" rx="8" fill="#B9DFFF" stroke="#FFFFFF" strokeWidth="2"/>
                 <path d="M8 25H56" stroke="#FFFFFF" strokeWidth="2"/>
-                <path d="M12 17L17 10H47L52 17"
-                  fill="#75B9F4" stroke="#FFFFFF" strokeWidth="2"/>
-                <path d="M39 30H56V43H39C35 43 33 40 33 36.5C33 33 35 30 39 30Z"
-                  fill="#246ACB" stroke="#FFFFFF" strokeWidth="1.5"/>
+                <path d="M12 17L17 10H47L52 17" fill="#75B9F4" stroke="#FFFFFF" strokeWidth="2"/>
+                <path d="M39 30H56V43H39C35 43 33 40 33 36.5C33 33 35 30 39 30Z" fill="#246ACB" stroke="#FFFFFF" strokeWidth="1.5"/>
                 <circle cx="42" cy="36.5" r="2" fill="#FFFFFF"/>
                 <path d="M16 34H25" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round"/>
               </svg>
@@ -431,96 +427,39 @@ export default function DashboardPage() {
           </div>
 
           {walletError && (
-            <p style={{
-              position: "relative",
-              fontSize: 12,
-              color: "#fff0c2",
-              marginTop: 12
-            }}>
+            <p style={{ position: "relative", fontSize: 12, color: "#fff0c2", marginTop: 12 }}>
               {walletError}
             </p>
           )}
 
-          <div style={{
-            marginTop: 24,
-            paddingTop: 19,
-            borderTop: "1px solid rgba(255,255,255,0.25)",
-            position: "relative",
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 11
-          }}>
-
-            <Link
-              href="/bank"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                padding: "15px 8px",
-                borderRadius: 30,
-                background: "linear-gradient(145deg, #FFFFFF, #EAF3FF)",
-                color: "#0757CE",
-                textDecoration: "none",
-                fontWeight: 900,
-                fontSize: 13,
-                boxShadow: "0 5px 15px rgba(0,25,80,0.12)"
-              }}
-            >
+          <div style={{ marginTop: 24, paddingTop: 19, borderTop: "1px solid rgba(255,255,255,0.25)", position: "relative", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 11 }}>
+            <Link href="/bank" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "15px 8px", borderRadius: 30, background: "linear-gradient(145deg, #FFFFFF, #EAF3FF)", color: "#0757CE", textDecoration: "none", fontWeight: 900, fontSize: 13, boxShadow: "0 5px 15px rgba(0,25,80,0.12)" }}>
               <span style={{ fontSize: 22 }}>＋</span>
               Agregar crédito
             </Link>
-
-            <Link
-              href="/wallets"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                padding: "15px 8px",
-                borderRadius: 30,
-                background: "linear-gradient(145deg, #FFFFFF, #EAF3FF)",
-                border: "1px solid rgba(255,255,255,0.75)",
-                color: "#0757CE",
-                textDecoration: "none",
-                fontWeight: 900,
-                fontSize: 13,
-                boxShadow: "0 5px 15px rgba(0,25,80,0.12)"
-              }}
-            >
+            <Link href="/wallets" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "15px 8px", borderRadius: 30, background: "linear-gradient(145deg, #FFFFFF, #EAF3FF)", border: "1px solid rgba(255,255,255,0.75)", color: "#0757CE", textDecoration: "none", fontWeight: 900, fontSize: 13, boxShadow: "0 5px 15px rgba(0,25,80,0.12)" }}>
               ⇄ Transferir
             </Link>
           </div>
         </div>
 
+        {/* TÍTULO DE ACCESOS RÁPIDOS */}
         <div style={{ marginTop: 34, marginBottom: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{
-              width: 6,
-              height: 48,
-              borderRadius: 10,
-              background: "linear-gradient(180deg, #087CF0, #42B8FF)",
-              boxShadow: "0 4px 12px rgba(0,120,240,0.22)"
-            }} />
-
+            <div style={{ width: 6, height: 48, borderRadius: 10, background: "linear-gradient(180deg, #087CF0, #42B8FF)", boxShadow: "0 4px 12px rgba(0,120,240,0.22)" }} />
             <div>
-              <h2 style={{ fontSize: 23, fontWeight: 900, margin: 0, color: "#102B59" }}>
+              <h2 style={{ fontSize: 23, fontWeight: 900, margin: 0, color: isDark ? "#E8EEF8" : "#102B59" }}>
                 Accesos rápidos
               </h2>
-              <p style={{ color: "#60789E", fontSize: 13, margin: "5px 0 0" }}>
+              <p style={{ color: isDark ? "#A9B8CC" : "#60789E", fontSize: 13, margin: "5px 0 0" }}>
                 Explora las opciones de tu cuenta
               </p>
             </div>
           </div>
         </div>
 
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          gap: 15
-        }}>
+        {/* TARJETAS DE ACCESO */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 15 }}>
 
           {/* INVERSIONES */}
           <Link href="/investments" style={quickCard}>
@@ -535,9 +474,9 @@ export default function DashboardPage() {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 15, display: "block" }}>Inversiones</strong>
-              <span style={{ color: "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Explorar simulaciones</span>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Explorar simulaciones</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 24, fontWeight: 800 }}>›</div>
+            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#293B55" : "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 24, fontWeight: 800 }}>›</div>
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #1689F8, #00C2FF)" }} />
           </Link>
 
@@ -553,9 +492,9 @@ export default function DashboardPage() {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 15, display: "block" }}>Amigos</strong>
-              <span style={{ color: "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Comparte invitaciones</span>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Comparte invitaciones</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: "#F0E9FF", display: "grid", placeItems: "center", color: "#6841D9", fontSize: 24, fontWeight: 800 }}>›</div>
+            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#352B50" : "#F0E9FF", display: "grid", placeItems: "center", color: "#A58AFF", fontSize: 24, fontWeight: 800 }}>›</div>
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #7542F4, #D44BFA)" }} />
           </Link>
 
@@ -571,9 +510,9 @@ export default function DashboardPage() {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 15, display: "block" }}>Historial</strong>
-              <span style={{ color: "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Movimientos de demostración</span>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Movimientos de demostración</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: "#E4FAFC", display: "grid", placeItems: "center", color: "#079DAE", fontSize: 24, fontWeight: 800 }}>›</div>
+            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#203D49" : "#E4FAFC", display: "grid", placeItems: "center", color: "#32C9D5", fontSize: 24, fontWeight: 800 }}>›</div>
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #00C4D1, #35E0CF)" }} />
           </Link>
 
@@ -587,50 +526,54 @@ export default function DashboardPage() {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 15, display: "block" }}>Perfil</strong>
-              <span style={{ color: "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Tu información personal</span>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Tu información personal</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 24, fontWeight: 800 }}>›</div>
+            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#293B55" : "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 24, fontWeight: 800 }}>›</div>
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #087CF0, #478EFF)" }} />
           </Link>
 
         </div>
 
+        {/* AVISO INFORMATIVO */}
         <div style={{
           marginTop: 25,
           padding: "17px 18px",
           borderRadius: 22,
-          background: "linear-gradient(120deg, rgba(211,230,255,0.95), rgba(230,241,255,0.90))",
-          border: "1px solid rgba(175,208,255,0.65)",
-          color: "#254B82",
+          background: isDark ? "linear-gradient(120deg, #1D3049, #202D40)" : "linear-gradient(120deg, rgba(211,230,255,0.95), rgba(230,241,255,0.90))",
+          border: isDark ? "1px solid #354B68" : "1px solid rgba(175,208,255,0.65)",
+          color: isDark ? "#C3D2E8" : "#254B82",
           fontSize: 12,
           lineHeight: 1.75,
-          boxShadow: "0 6px 18px rgba(50,110,190,0.06)"
+          boxShadow: isDark ? "0 6px 18px rgba(0,0,0,0.18)" : "0 6px 18px rgba(50,110,190,0.06)"
         }}>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
             <div style={{ width: 33, height: 33, flexShrink: 0, borderRadius: "50%", background: "linear-gradient(135deg, #168DFF, #0754CF)", color: "#FFFFFF", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 19 }}>
               i
             </div>
             <div>
-              <strong style={{ color: "#0757CE" }}>Modo de demostración:</strong>{" "}
+              <strong style={{ color: isDark ? "#8BB8FF" : "#0757CE" }}>
+                Modo de demostración:
+              </strong>{" "}
               los saldos SC representan créditos ficticios. No son dinero real ni representan inversiones financieras.
             </div>
           </div>
         </div>
 
+        {/* CERRAR SESIÓN */}
         <button
           onClick={logout}
           style={{
             width: "100%",
             marginTop: 23,
             padding: 17,
-            border: "1px solid rgba(195,215,245,0.8)",
+            border: isDark ? "1px solid #394A62" : "1px solid rgba(195,215,245,0.8)",
             borderRadius: 20,
-            background: "linear-gradient(145deg, #FFFFFF, #F3F7FF)",
-            color: "#526987",
+            background: isDark ? "linear-gradient(145deg, #202D40, #192536)" : "linear-gradient(145deg, #FFFFFF, #F3F7FF)",
+            color: isDark ? "#C4D1E3" : "#526987",
             fontWeight: 900,
             fontSize: 14,
             cursor: "pointer",
-            boxShadow: "0 7px 20px rgba(40,90,160,0.08)"
+            boxShadow: isDark ? "0 7px 20px rgba(0,0,0,0.20)" : "0 7px 20px rgba(40,90,160,0.08)"
           }}
         >
           Cerrar sesión
@@ -638,6 +581,7 @@ export default function DashboardPage() {
 
       </section>
 
+      {/* NAVEGACIÓN INFERIOR */}
       <nav style={{
         position: "fixed",
         bottom: 15,
@@ -648,10 +592,10 @@ export default function DashboardPage() {
         alignItems: "center",
         justifyContent: "space-around",
         padding: "12px 10px",
-        background: "#FFFFFF",
+        background: isDark ? "#1B2738" : "#FFFFFF",
         borderRadius: 35,
-        boxShadow: "0 10px 30px rgba(30,85,160,0.15)",
-        border: "1px solid rgba(190,215,250,0.5)"
+        boxShadow: isDark ? "0 10px 30px rgba(0,0,0,0.35)" : "0 10px 30px rgba(30,85,160,0.15)",
+        border: isDark ? "1px solid #35445A" : "1px solid rgba(190,215,250,0.5)"
       }}>
 
         <Link href="/investments" style={navStyle}>
@@ -669,7 +613,7 @@ export default function DashboardPage() {
           aria-current="page"
           style={{
             ...navStyle,
-            color: "#1762d5",
+            color: isDark ? "#8BB8FF" : "#1762d5",
             fontWeight: 800
           }}
         >
@@ -683,7 +627,7 @@ export default function DashboardPage() {
             justifyContent: "center",
             boxShadow: "0 8px 20px rgba(37,99,235,0.35)",
             transform: "translateY(-18px)",
-            border: "4px solid #FFFFFF"
+            border: isDark ? "4px solid #1B2738" : "4px solid #FFFFFF"
           }}>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m3 10 9-7 9 7" />
@@ -694,11 +638,7 @@ export default function DashboardPage() {
           <span style={{ transform: "translateY(-10px)" }}>Home</span>
         </Link>
 
-        <div
-          style={{ ...navStyle, cursor: "default" }}
-          aria-disabled="true"
-          role="presentation"
-        >
+        <div style={{ ...navStyle, cursor: "default" }} aria-disabled="true" role="presentation">
           <svg width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" aria-hidden="true" style={{ marginBottom: 2 }}>
             <path d="M20 34 13 55 27 49 32 59 37 49 51 55 44 34" fill="#2563EB" stroke="none" />
             <circle cx="32" cy="25" r="19" fill="#D6A64A" stroke="#F5D78E" />
@@ -720,4 +660,4 @@ export default function DashboardPage() {
 
     </main>
   );
-}
+                                 }
