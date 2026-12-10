@@ -183,7 +183,7 @@ export default function PaymentDetailsPage() {
             <div className="qr-placeholder">
               <img
                 src="/usdt-bep20-qr.png"
-                alt="QR para recibir USDT por la red BEP20"
+                alt="Código QR USDT BEP20"
                 className="qr-image"
               />
             </div>
@@ -475,17 +475,17 @@ export default function PaymentDetailsPage() {
           letter-spacing: 1px;
         }
 
+        /* CONTENEDOR QR SIN FONDO BLANCO EXTERIOR */
+
         .qr-placeholder {
-          width: 260px;
+          width: 280px;
           max-width: 100%;
-          min-height: 260px;
           margin: auto;
-          padding: 8px;
-          border: 2px dashed #294565;
-          border-radius: 8px;
-          background: #ffffff;
-          display: grid;
-          place-items: center;
+          padding: 0;
+          background: transparent;
+          border: none;
+          border-radius: 0;
+          display: block;
         }
 
         .qr-image {
@@ -493,6 +493,9 @@ export default function PaymentDetailsPage() {
           width: 100%;
           height: auto;
           object-fit: contain;
+          border: none;
+          border-radius: 0;
+          background: transparent;
         }
 
         .qr-caption {
@@ -572,6 +575,10 @@ export default function PaymentDetailsPage() {
 
           .address-box {
             align-items: flex-start;
+          }
+
+          .qr-placeholder {
+            width: 260px;
           }
         }
       `}</style>
