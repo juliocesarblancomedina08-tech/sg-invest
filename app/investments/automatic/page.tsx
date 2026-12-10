@@ -1,14 +1,10 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
-
-type Wallet = {
-  balance: number | string;
-};
 
 type Investment = {
   id: string;
@@ -19,13 +15,13 @@ type Investment = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DURATION_DAYS = 30;
+const PERIOD_DAYS = 30;
 
 function formatSC(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 7,
-    maximumFractionDigits: 7,
-  }).format(value);
+  return Number(value || 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  });
 }
 
 function getRate(amount: number) {
@@ -38,15 +34,14 @@ function getRate(amount: number) {
   return 0;
 }
 
-function getProgress(investment: Investment, now: number) {
-  const start = new Date(investment.started_at).getTime();
-  const elapsed = Math.max(0, now - start);
-  return Math.min(1, elapsed / (DURATION_DAYS * DAY_MS));
+function getProgress(startedAt: string) {
+  const elapsed = Date.now() - new Date(startedAt).getTime();
+  return Math.min(Math.max(elapsed / (PERIOD_DAYS * DAY_MS), 0), 1);
 }
 
-function getProfit(investment: Investment, now: number) {
-  return investment.principal * investment.rate *
-    getProgress(investment, now);
+function getProfit(investment: Investment) {
+  const progress = getProgress(investment.started_at);
+  return investment.principal * investment.rate * progress;
 }
 
 export default function AutomaticInvestmentPage() {
@@ -56,165 +51,169 @@ export default function AutomaticInvestmentPage() {
   const [investments, setInvestments] = useState<Investment[]>([]);
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState("");
+  const [showInvestForm, setShowInvestForm] = useState(false);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [now, setNow] = useState(Date.now());
-
-  const loadData = useCallback(async (id: string) => {
-    const [walletResult, investmentResult] = await Promise.all([
-      supabase
-        .from("sg_wallets")
-        .select("balance")
-        .eq("user_id", id)
-        .eq("wallet_type", "automatic")
-        .maybeSingle(),
-
-      supabase
-        .from("sg_automatic_investments")
-        .select("id, principal, rate, started_at, status")
-        .eq("user_id", id)
-        .eq("status", "active")
-        .order("started_at", { ascending: false }),
-    ]);
-
-    if (walletResult.error || investmentResult.error) {
-      setError(
-        "No se pudieron cargar los datos. La tabla de inversiones debe configurarse primero."
-      );
-      return;
-    }
-
-    setBalance(Number((walletResult.data as Wallet | null)?.balance || 0));
-    setInvestments((investmentResult.data || []) as Investment[]);
-  }, []);
 
   useEffect(() => {
     let active = true;
 
-    async function initialize() {
-      const { data } = await supabase.auth.getSession();
+    async function loadData() {
+      setLoading(true);
+      setError("");
+
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
       if (!active) return;
 
-      if (!data.session?.user) {
+      if (authError || !user) {
         router.replace("/login");
         return;
       }
 
-      const id = data.session.user.id;
-      setUserId(id);
+      const [walletResult, investmentResult] = await Promise.all([
+        supabase
+          .from("sg_wallets")
+          .select("balance")
+          .eq("user_id", user.id)
+          .eq("wallet_type", "automatic")
+          .maybeSingle(),
 
-      await loadData(id);
+        supabase
+          .from("sg_automatic_investments")
+          .select("id, principal, rate, started_at, status")
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .order("started_at", { ascending: false }),
+      ]);
 
-      if (active) setLoading(false);
+      if (!active) return;
+
+      if (walletResult.error) {
+        setError("No se pudo cargar el saldo de la billetera automática.");
+      } else {
+        setBalance(Number(walletResult.data?.balance || 0));
+      }
+
+      if (investmentResult.error) {
+        setError(
+          "No se pudieron cargar las simulaciones. Comprueba que la tabla sg_automatic_investments esté creada."
+        );
+      } else {
+        setInvestments((investmentResult.data || []) as Investment[]);
+      }
+
+      setLoading(false);
     }
 
-    initialize();
-
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
+    loadData();
 
     return () => {
       active = false;
-      window.clearInterval(timer);
     };
-  }, [router, loadData]);
+  }, [router]);
 
-  const capitalInvested = investments.reduce(
-    (sum, investment) => sum + Number(investment.principal),
-    0
-  );
-
-  const accumulatedProfit = investments.reduce(
-    (sum, investment) => sum + getProfit(investment, now),
-    0
-  );
-
-  const selectedAmount = Number(amount);
+  const selectedAmount = Math.max(Number(amount) || 0, 0);
   const selectedRate = getRate(selectedAmount);
-  const estimatedProfit =
-    selectedAmount > 0 ? selectedAmount * selectedRate : 0;
+  const estimatedProfit = selectedAmount * selectedRate;
+  const estimatedTotal = selectedAmount + estimatedProfit;
 
-  const handleInvest = () => {
+  const totalInvested = useMemo(
+    () =>
+      investments.reduce(
+        (total, investment) => total + Number(investment.principal || 0),
+        0
+      ),
+    [investments]
+  );
+
+  const totalEstimatedProfit = useMemo(
+    () =>
+      investments.reduce(
+        (total, investment) => total + getProfit(investment),
+        0
+      ),
+    [investments]
+  );
+
+  function handleInvest() {
+    setMessage("");
     setError("");
 
-    if (!Number.isFinite(selectedAmount) || selectedAmount < 1) {
-      setError("La inversión mínima es de 1 SC.");
+    if (!selectedAmount || selectedAmount < 1) {
+      setError("Introduce una cantidad válida de al menos 1 SC.");
       return;
     }
 
     if (selectedAmount > balance) {
-      setError("No tienes suficiente saldo disponible.");
+      setError("No tienes suficiente saldo en tu billetera automática.");
       return;
     }
 
     setError(
-      "La operación estará disponible cuando conectemos la función segura de inversión en Supabase."
+      "La confirmación está desactivada mientras se configura el sistema seguro de simulaciones."
     );
-  };
+  }
 
-  const handleWithdraw = () => {
-    setError("");
-
-    if (accumulatedProfit <= 0) {
-      setError("Todavía no tienes ganancias acumuladas disponibles.");
-      return;
-    }
-
+  function handleWithdraw() {
+    setMessage("");
     setError(
-      "El retiro estará disponible cuando conectemos la función segura de retiro en Supabase."
-    );
-  };
-
-  if (loading) {
-    return (
-      <main className="loading">
-        <div className="spinner" />
-        <p>CARGANDO SG INVEST...</p>
-      </main>
+      "Los retiros están desactivados mientras se configura el sistema seguro de simulaciones."
     );
   }
 
   return (
     <main className="page">
       <div className="container">
-        <Link href="/investments" className="back">
-          ← Volver a inversiones
-        </Link>
+        <header className="topbar">
+          <Link href="/investments" className="back-button">
+            <span className="back-arrow">←</span>
+            <span>REGRESAR</span>
+          </Link>
 
-        <header className="header">
-          <span className="eyebrow">SG INVEST</span>
-          <h1>Inversión automática</h1>
-          <p>Panel de administración de inversión automática.</p>
+          <div className="top-title">
+            <span className="eyebrow">SG INVEST</span>
+            <h1>INVERSIÓN AUTOMÁTICA</h1>
+          </div>
         </header>
 
-        <section className="capital-card">
-          <span className="card-label">CAPITAL INVERTIDO</span>
-          <strong>{formatSC(capitalInvested)} SC</strong>
-          <span className="card-note">
-            Capital registrado en inversiones activas
-          </span>
-        </section>
-
-        <section className="balance-card">
-          <div>
-            <span className="card-label">
-              BILLETERA DE INVERSIÓN AUTOMÁTICA
-            </span>
-            <strong>{formatSC(balance)} SC</strong>
+        <section className="hero">
+          <div className="hero-content">
+            <span className="hero-tag">SISTEMA AUTOMÁTICO</span>
+            <h2>Haz crecer tu simulación</h2>
+            <p>
+              Consulta tus simulaciones y calcula resultados estimados con
+              Silver Coin.
+            </p>
           </div>
-          <span className="coin">SC</span>
+          <div className="hero-icon">↗</div>
         </section>
 
-        <div className="actions">
+        <section className="stats">
+          <article className="stat-card">
+            <span>CAPITAL SIMULADO</span>
+            <strong>{loading ? "..." : formatSC(totalInvested)} SC</strong>
+            <small>En simulaciones activas</small>
+          </article>
+
+          <article className="stat-card wallet-stat">
+            <span>BILLETERA AUTOMÁTICA</span>
+            <strong>{loading ? "..." : formatSC(balance)} SC</strong>
+            <small>Saldo disponible para simulación</small>
+          </article>
+        </section>
+
+        <section className="actions">
           <button
             className="invest-button"
-            onClick={() =>
-              document.getElementById("invest-form")?.scrollIntoView({
-                behavior: "smooth",
-              })
-            }
+            onClick={() => {
+              setShowInvestForm((current) => !current);
+              setError("");
+              setMessage("");
+            }}
           >
             ＋ INVERTIR
           </button>
@@ -222,461 +221,731 @@ export default function AutomaticInvestmentPage() {
           <button className="withdraw-button" onClick={handleWithdraw}>
             ↓ RETIRAR
           </button>
-        </div>
-
-        <section className="estimate-card" id="invest-form">
-          <span className="card-label">
-            GANANCIA ESTIMADA EN 30 DÍAS
-          </span>
-
-          <strong>{formatSC(estimatedProfit)} SC</strong>
-
-          <p>
-            Rendimiento estimado: {(selectedRate * 100).toFixed(0)}%
-          </p>
-
-          <label htmlFor="amount">
-            Cantidad que deseas invertir
-          </label>
-
-          <div className="input-wrap">
-            <input
-              id="amount"
-              type="number"
-              min="1"
-              step="0.0000001"
-              placeholder="Ejemplo: 5"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-            />
-            <span>SC</span>
-          </div>
-
-          <p className="available">
-            Disponible: {formatSC(balance)} SC
-          </p>
-
-          <button className="confirm-button" onClick={handleInvest}>
-            CONFIRMAR INVERSIÓN
-          </button>
         </section>
 
-        <section className="active-card">
-          <div className="section-title">
-            <h2>Mis inversiones</h2>
-            <span>{investments.length} activas</span>
+        {showInvestForm && (
+          <section className="estimate-card" id="invest-form">
+            <div className="section-heading">
+              <div>
+                <span className="card-label">NUEVA SIMULACIÓN</span>
+                <h2>Calculadora de inversión</h2>
+              </div>
+              <button
+                className="close-button"
+                onClick={() => setShowInvestForm(false)}
+                aria-label="Cerrar calculadora"
+              >
+                ×
+              </button>
+            </div>
+
+            <label htmlFor="amount">Capital que deseas simular</label>
+
+            <div className="input-wrap">
+              <input
+                id="amount"
+                type="number"
+                min="1"
+                step="0.01"
+                placeholder="Ejemplo: 10"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+              />
+              <span>SC</span>
+            </div>
+
+            <p className="available">
+              Disponible: {formatSC(balance)} SC
+            </p>
+
+            <div className="calculation">
+              <div>
+                <span>Capital inicial</span>
+                <strong>{formatSC(selectedAmount)} SC</strong>
+              </div>
+
+              <div>
+                <span>Porcentaje estimado</span>
+                <strong>{(selectedRate * 100).toFixed(0)}%</strong>
+              </div>
+
+              <div>
+                <span>Ganancia estimada</span>
+                <strong className="profit">
+                  +{formatSC(estimatedProfit)} SC
+                </strong>
+              </div>
+
+              <div className="total">
+                <span>Total estimado al finalizar 30 días</span>
+                <strong>{formatSC(estimatedTotal)} SC</strong>
+              </div>
+            </div>
+
+            <button className="confirm-button" onClick={handleInvest}>
+              CONFIRMAR SIMULACIÓN
+            </button>
+
+            <p className="simulation-note">
+              Cálculo educativo ilustrativo. No representa ganancias reales ni
+              garantiza resultados.
+            </p>
+          </section>
+        )}
+
+        {error && <div className="message error-message">{error}</div>}
+        {message && <div className="message success-message">{message}</div>}
+
+        <section className="active-section">
+          <div className="section-heading">
+            <div>
+              <span className="card-label">TU ACTIVIDAD</span>
+              <h2>Simulaciones activas</h2>
+            </div>
+            <span className="count">
+              {investments.length} ACTIVAS
+            </span>
           </div>
 
-          {investments.length === 0 ? (
-            <div className="empty">
-              <span>📊</span>
-              <p>No hay inversiones registradas.</p>
+          {loading ? (
+            <div className="empty-state">Cargando información...</div>
+          ) : investments.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-icon">◈</div>
+              <h3>No tienes simulaciones activas</h3>
+              <p>
+                Pulsa el botón INVERTIR para abrir la calculadora y consultar
+                los resultados estimados.
+              </p>
             </div>
           ) : (
-            investments.map((investment) => {
-              const progress = getProgress(investment, now);
-              const profit = getProfit(investment, now);
+            <div className="investment-list">
+              {investments.map((investment) => {
+                const progress = getProgress(investment.started_at);
+                const profit = getProfit(investment);
+                const principal = Number(investment.principal);
 
-              const remaining = Math.max(
-                0,
-                DURATION_DAYS -
-                  (now -
-                    new Date(investment.started_at).getTime()) /
-                    DAY_MS
-              );
+                return (
+                  <article className="investment-card" key={investment.id}>
+                    <div className="investment-top">
+                      <div>
+                        <span className="card-label">CAPITAL SIMULADO</span>
+                        <h3>{formatSC(principal)} SC</h3>
+                      </div>
+                      <span className="active-badge">ACTIVA</span>
+                    </div>
 
-              return (
-                <article className="investment-item" key={investment.id}>
-                  <div className="item-top">
-                    <strong>
-                      {formatSC(Number(investment.principal))} SC
-                    </strong>
-                    <span>
-                      {(investment.rate * 100).toFixed(0)}%
-                    </span>
-                  </div>
+                    <div className="investment-details">
+                      <div>
+                        <span>Porcentaje</span>
+                        <strong>
+                          {(Number(investment.rate) * 100).toFixed(0)}%
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Ganancia estimada</span>
+                        <strong className="profit">
+                          +{formatSC(profit)} SC
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Total estimado</span>
+                        <strong>
+                          {formatSC(principal + profit)} SC
+                        </strong>
+                      </div>
+                    </div>
 
-                  <div className="progress-track">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${progress * 100}%` }}
-                    />
-                  </div>
+                    <div className="progress-info">
+                      <span>Periodo de simulación</span>
+                      <strong>{Math.round(progress * 100)}%</strong>
+                    </div>
 
-                  <div className="item-bottom">
-                    <span>
-                      Ganancia acumulada: {formatSC(profit)} SC
-                    </span>
-                    <span>
-                      {remaining <= 0
-                        ? "Plazo completado"
-                        : `${remaining.toFixed(1)} días restantes`}
-                    </span>
-                  </div>
-                </article>
-              );
-            })
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${progress * 100}%` }}
+                      />
+                    </div>
+
+                    <small className="start-date">
+                      Inicio:{" "}
+                      {new Date(investment.started_at).toLocaleDateString()}
+                    </small>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </section>
 
-        <section className="rates-card">
-          <h2>Tabla de rendimientos</h2>
-
-          {[
-            ["1 a menos de 3 SC", "15%"],
-            ["3 a menos de 10 SC", "20%"],
-            ["10 a menos de 20 SC", "30%"],
-            ["20 a menos de 40 SC", "42%"],
-            ["40 a 80 SC", "65%"],
-            ["Más de 80 SC", "80%"],
-          ].map(([range, rate]) => (
-            <div className="rate-row" key={range}>
-              <span>{range}</span>
-              <strong>{rate}</strong>
+        <section className="rates-section">
+          <div className="section-heading">
+            <div>
+              <span className="card-label">TABLA INFORMATIVA</span>
+              <h2>Porcentajes de simulación</h2>
             </div>
-          ))}
+          </div>
+
+          <div className="rates-table">
+            {[
+              ["1 SC - 2.99 SC", "15%"],
+              ["3 SC - 9.99 SC", "20%"],
+              ["10 SC - 19.99 SC", "30%"],
+              ["20 SC - 39.99 SC", "42%"],
+              ["40 SC - 80 SC", "65%"],
+              ["Más de 80 SC", "80%"],
+            ].map(([range, rate]) => (
+              <div className="rate-row" key={range}>
+                <span>{range}</span>
+                <strong>{rate}</strong>
+              </div>
+            ))}
+          </div>
         </section>
 
-        {error && <div className="notice">{error}</div>}
-
-        <p className="disclaimer">
-          Los SC y rendimientos de esta página son valores de demostración
-          educativa. No representan dinero real ni ganancias garantizadas.
-        </p>
+        <footer className="disclaimer">
+          <strong>IMPORTANTE</strong>
+          <p>
+            SG INVEST presenta una simulación educativa con unidades ficticias
+            SC (Silver Coin). No se realizan inversiones ni operaciones
+            financieras reales. Los porcentajes y resultados son ilustrativos
+            y no representan rendimientos garantizados.
+          </p>
+        </footer>
       </div>
 
       <style jsx>{`
+        * {
+          box-sizing: border-box;
+        }
+
         .page {
           min-height: 100vh;
-          padding: 28px 17px 60px;
-          color: #f8fafc;
+          padding: 24px 16px 50px;
+          color: #f4f8ff;
           background:
-            radial-gradient(ellipse at 10% 0%, #174775 0%, transparent 42%),
-            radial-gradient(ellipse at 100% 55%, #10365a 0%, transparent 38%),
-            #07111f;
+            radial-gradient(circle at 85% 0%, #153d70 0%, transparent 30%),
+            linear-gradient(145deg, #06101f, #0a192d 55%, #071323);
         }
 
         .container {
-          max-width: 760px;
-          margin: auto;
+          width: 100%;
+          max-width: 850px;
+          margin: 0 auto;
         }
 
-        .back {
-          display: inline-block;
-          color: #93c5fd;
+        .topbar {
+          display: flex;
+          align-items: center;
+          gap: 18px;
+          margin-bottom: 28px;
+        }
+
+        .back-button {
+          min-height: 46px;
+          padding: 0 15px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          flex-shrink: 0;
+          color: #e8f3ff;
+          background: linear-gradient(145deg, #173b63, #102a49);
+          border: 1px solid #3974ad;
+          border-radius: 12px;
           text-decoration: none;
-          font-size: 13px;
-          font-weight: 800;
-          margin-bottom: 24px;
-        }
-
-        .eyebrow {
-          color: #60a5fa;
           font-size: 11px;
-          letter-spacing: 3px;
           font-weight: 900;
+          letter-spacing: 0.7px;
+          box-shadow: 0 5px 18px #0005;
         }
 
-        .header {
-          margin-bottom: 24px;
+        .back-button:hover {
+          background: #205080;
         }
 
-        .header h1 {
-          font-size: clamp(27px, 6vw, 39px);
-          margin: 8px 0;
-          font-weight: 900;
+        .back-arrow {
+          font-size: 21px;
+          line-height: 1;
         }
 
-        .header p {
-          margin: 0;
-          color: #94a3b8;
-          font-size: 13px;
+        .top-title {
+          min-width: 0;
         }
 
-        .capital-card {
-          padding: 25px;
-          border: 1px solid #3976aa;
-          border-radius: 23px;
-          background: linear-gradient(115deg, #174d7d, #142c50);
-          box-shadow: 0 20px 50px #0004;
-        }
-
+        .eyebrow,
         .card-label {
-          display: block;
-          color: #badbfa;
-          font-size: 11px;
+          color: #68b5ff;
+          font-size: 10px;
           font-weight: 900;
-          letter-spacing: 1px;
+          letter-spacing: 1.3px;
         }
 
-        .capital-card strong {
-          display: block;
-          margin: 12px 0;
-          font-size: clamp(27px, 7vw, 39px);
-          overflow-wrap: anywhere;
+        h1 {
+          margin: 5px 0 0;
+          font-size: clamp(15px, 3vw, 21px);
+          font-weight: 900;
         }
 
-        .card-note {
-          color: #bdd5e9;
-          font-size: 11px;
-        }
-
-        .balance-card {
+        .hero {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 12px;
-          margin-top: 15px;
-          padding: 21px;
-          border: 1px solid #294765;
-          border-radius: 19px;
-          background: #13263b;
+          gap: 15px;
+          padding: 27px;
+          margin-bottom: 18px;
+          border: 1px solid #28517c;
+          border-radius: 20px;
+          background: linear-gradient(120deg, #12355c, #10243e 75%);
+          box-shadow: 0 15px 35px #0003;
         }
 
-        .balance-card strong {
+        .hero-tag {
+          color: #7ec5ff;
+          font-size: 10px;
+          font-weight: 900;
+          letter-spacing: 1.4px;
+        }
+
+        .hero h2 {
+          margin: 10px 0 7px;
+          font-size: clamp(22px, 4vw, 30px);
+        }
+
+        .hero p {
+          max-width: 480px;
+          margin: 0;
+          color: #b5c9df;
+          font-size: 13px;
+          line-height: 1.6;
+        }
+
+        .hero-icon {
+          width: 65px;
+          height: 65px;
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+          border-radius: 18px;
+          background: #2563a5;
+          color: #d7edff;
+          font-size: 37px;
+          font-weight: 900;
+        }
+
+        .stats {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px;
+          margin-bottom: 18px;
+        }
+
+        .stat-card {
+          padding: 20px;
+          border: 1px solid #233f5d;
+          border-radius: 16px;
+          background: #0e2035;
+        }
+
+        .stat-card span {
           display: block;
-          margin-top: 10px;
-          font-size: 25px;
+          color: #91a9c3;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.7px;
+        }
+
+        .stat-card strong {
+          display: block;
+          margin: 12px 0 6px;
+          font-size: clamp(19px, 4vw, 27px);
           overflow-wrap: anywhere;
         }
 
-        .coin {
-          display: grid;
-          place-items: center;
-          min-width: 47px;
-          height: 47px;
-          border-radius: 50%;
-          background: #1e4772;
-          color: #bfdbfe;
-          font-weight: 900;
+        .stat-card small {
+          color: #829bb6;
+          font-size: 11px;
+        }
+
+        .wallet-stat {
+          border-color: #245c60;
+          background: linear-gradient(140deg, #10343b, #102b38);
         }
 
         .actions {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 12px;
-          margin: 17px 0;
+          gap: 13px;
+          margin-bottom: 20px;
         }
 
-        .actions button {
-          min-height: 55px;
+        .actions button,
+        .confirm-button {
+          min-height: 52px;
           border: 0;
-          border-radius: 14px;
+          border-radius: 13px;
           color: white;
+          font-size: 12px;
           font-weight: 900;
-          font-size: 13px;
+          letter-spacing: 0.7px;
           cursor: pointer;
         }
 
         .invest-button {
-          background: linear-gradient(110deg, #16a34a, #15803d);
+          background: linear-gradient(135deg, #16a36a, #087c50);
+          box-shadow: 0 7px 18px #087c5033;
         }
 
         .withdraw-button {
-          background: linear-gradient(110deg, #dc3545, #991b1b);
+          background: linear-gradient(135deg, #b84a54, #842b3c);
         }
 
         .estimate-card,
-        .active-card,
-        .rates-card {
+        .active-section,
+        .rates-section {
           padding: 22px;
-          margin-top: 17px;
-          border: 1px solid #294563;
-          border-radius: 20px;
-          background: linear-gradient(145deg, #142a43, #0d1b2d);
+          margin-bottom: 20px;
+          border: 1px solid #25415e;
+          border-radius: 18px;
+          background: #0d1e32;
         }
 
-        .estimate-card > strong {
+        .section-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 20px;
+        }
+
+        .section-heading h2 {
+          margin: 6px 0 0;
+          font-size: 19px;
+        }
+
+        .close-button {
+          width: 35px;
+          height: 35px;
+          border: 1px solid #35516d;
+          border-radius: 10px;
+          background: #172c43;
+          color: #fff;
+          font-size: 23px;
+          cursor: pointer;
+        }
+
+        label {
           display: block;
-          margin: 10px 0;
-          color: #86efac;
-          font-size: 31px;
-          overflow-wrap: anywhere;
-        }
-
-        .estimate-card > p {
-          color: #93c5fd;
+          margin-bottom: 9px;
+          color: #c5d6e8;
           font-size: 12px;
-        }
-
-        .estimate-card label {
-          display: block;
-          margin: 22px 0 9px;
-          font-size: 13px;
-          font-weight: 800;
+          font-weight: 700;
         }
 
         .input-wrap {
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 0 14px;
-          border: 1px solid #35516e;
+          padding: 0 15px;
+          border: 1px solid #315778;
           border-radius: 12px;
-          background: #091729;
+          background: #071729;
         }
 
         .input-wrap input {
           width: 100%;
+          min-width: 0;
           height: 52px;
           border: 0;
-          outline: none;
-          background: transparent;
+          outline: 0;
           color: white;
+          background: transparent;
           font-size: 17px;
         }
 
         .input-wrap span {
-          color: #93c5fd;
+          color: #7fc1ff;
           font-weight: 900;
         }
 
         .available {
-          color: #94a3b8 !important;
-          margin: 9px 0 17px;
+          margin: 9px 0 0;
+          color: #91a9c3;
+          font-size: 11px;
+        }
+
+        .calculation {
+          margin: 18px 0;
+          padding: 15px;
+          border-radius: 14px;
+          background: #091729;
+        }
+
+        .calculation > div {
+          display: flex;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 12px 0;
+          color: #bdcde0;
+          font-size: 12px;
+          border-bottom: 1px solid #294563;
+        }
+
+        .calculation strong {
+          text-align: right;
+          overflow-wrap: anywhere;
+        }
+
+        .calculation .profit,
+        .profit {
+          color: #86efac;
+        }
+
+        .calculation .total {
+          display: block;
+          border: 0;
+          padding-top: 18px;
+        }
+
+        .calculation .total strong {
+          display: block;
+          margin-top: 9px;
+          color: #86efac;
+          font-size: 25px;
         }
 
         .confirm-button {
           width: 100%;
-          min-height: 51px;
-          border: 0;
-          border-radius: 12px;
-          background: linear-gradient(100deg, #60a5fa, #38bdf8);
-          color: #07111f;
-          font-weight: 900;
+          background: #245b91;
           cursor: pointer;
         }
 
-        .section-title,
-        .item-top,
-        .item-bottom,
-        .rate-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 10px;
-        }
-
-        .section-title h2,
-        .rates-card h2 {
-          margin: 0;
-          font-size: 18px;
-        }
-
-        .section-title span {
-          color: #93c5fd;
-          font-size: 12px;
-        }
-
-        .empty {
-          padding: 30px 10px;
+        .simulation-note {
+          margin: 12px 0 0;
+          color: #91a9c3;
+          font-size: 10px;
+          line-height: 1.6;
           text-align: center;
-          color: #94a3b8;
-          font-size: 13px;
         }
 
-        .empty span {
-          font-size: 32px;
+        .message {
+          padding: 14px;
+          margin-bottom: 18px;
+          border-radius: 12px;
+          font-size: 12px;
+          line-height: 1.5;
         }
 
-        .investment-item {
-          margin-top: 17px;
-          padding: 16px;
-          border-radius: 13px;
-          background: #091729;
+        .error-message {
+          border: 1px solid #9a4652;
+          background: #421e2a;
+          color: #ffc5cd;
         }
 
-        .item-top strong {
+        .success-message {
+          border: 1px solid #267b59;
+          background: #123c30;
+          color: #a9f4c9;
+        }
+
+        .count,
+        .active-badge {
+          padding: 7px 10px;
+          border: 1px solid #27744f;
+          border-radius: 20px;
+          background: #123b2d;
+          color: #86efac;
+          font-size: 9px;
+          font-weight: 900;
+          white-space: nowrap;
+        }
+
+        .empty-state {
+          padding: 35px 15px;
+          border: 1px dashed #34506c;
+          border-radius: 14px;
+          text-align: center;
+          color: #9bb1c9;
+        }
+
+        .empty-icon {
+          margin-bottom: 10px;
+          color: #68b5ff;
+          font-size: 34px;
+        }
+
+        .empty-state h3 {
+          margin: 0 0 8px;
+          color: #e8f3ff;
           font-size: 16px;
         }
 
-        .item-top span {
-          color: #86efac;
-          font-weight: 900;
+        .empty-state p {
+          max-width: 400px;
+          margin: 0 auto;
+          font-size: 12px;
+          line-height: 1.6;
+        }
+
+        .investment-list {
+          display: grid;
+          gap: 13px;
+        }
+
+        .investment-card {
+          padding: 17px;
+          border: 1px solid #294866;
+          border-radius: 14px;
+          background: #10263d;
+        }
+
+        .investment-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+
+        .investment-top h3 {
+          margin: 7px 0 0;
+          font-size: 22px;
+        }
+
+        .investment-details {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+          margin: 20px 0;
+        }
+
+        .investment-details span,
+        .investment-details strong {
+          display: block;
+          font-size: 11px;
+        }
+
+        .investment-details span {
+          margin-bottom: 7px;
+          color: #91a9c3;
+        }
+
+        .investment-details strong {
+          overflow-wrap: anywhere;
+        }
+
+        .progress-info {
+          display: flex;
+          justify-content: space-between;
+          margin-bottom: 8px;
+          color: #a8bdd2;
+          font-size: 11px;
         }
 
         .progress-track {
-          height: 7px;
-          margin: 14px 0;
+          height: 8px;
           overflow: hidden;
-          border-radius: 20px;
-          background: #253b51;
+          border-radius: 10px;
+          background: #071729;
         }
 
         .progress-fill {
           height: 100%;
-          border-radius: 20px;
-          background: linear-gradient(90deg, #22c55e, #60a5fa);
+          border-radius: 10px;
+          background: linear-gradient(90deg, #2785d0, #53d5a2);
         }
 
-        .item-bottom {
-          flex-wrap: wrap;
-          color: #94a3b8;
+        .start-date {
+          display: block;
+          margin-top: 12px;
+          color: #819ab4;
           font-size: 10px;
         }
 
+        .rates-table {
+          overflow: hidden;
+          border: 1px solid #294866;
+          border-radius: 12px;
+        }
+
         .rate-row {
-          padding: 13px 0;
-          border-bottom: 1px solid #294563;
-          color: #bdcde0;
+          display: flex;
+          justify-content: space-between;
+          padding: 14px;
+          border-bottom: 1px solid #294866;
+          color: #c0d1e3;
           font-size: 12px;
+        }
+
+        .rate-row:last-child {
+          border-bottom: 0;
         }
 
         .rate-row strong {
           color: #86efac;
         }
 
-        .notice {
-          margin-top: 18px;
-          padding: 14px;
-          border-radius: 12px;
-          color: #fecaca;
-          background: #7f1d1d55;
-          font-size: 13px;
+        .disclaimer {
+          padding: 17px;
+          border: 1px solid #66532e;
+          border-radius: 13px;
+          background: #302817;
         }
 
-        .disclaimer {
-          margin-top: 22px;
-          color: #8195aa;
+        .disclaimer strong {
+          color: #f5cb76;
+          font-size: 11px;
+        }
+
+        .disclaimer p {
+          margin: 8px 0 0;
+          color: #d8c9a8;
           font-size: 11px;
           line-height: 1.7;
-          text-align: center;
         }
 
-        .loading {
-          min-height: 100vh;
-          display: grid;
-          place-content: center;
-          justify-items: center;
-          gap: 12px;
-          background: #07111f;
-          color: #bfdbfe;
-          font-size: 12px;
-          font-weight: 900;
-        }
+        @media (max-width: 520px) {
+          .page {
+            padding: 17px 12px 35px;
+          }
 
-        .spinner {
-          width: 35px;
-          height: 35px;
-          border: 3px solid #294563;
-          border-top-color: #60a5fa;
-          border-radius: 50%;
-          animation: spin .8s linear infinite;
-        }
+          .topbar {
+            gap: 10px;
+          }
 
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
+          .back-button {
+            min-height: 43px;
+            padding: 0 10px;
+            gap: 6px;
+            font-size: 9px;
+          }
 
-        @media (max-width: 480px) {
-          .actions button {
-            font-size: 11px;
+          .hero {
+            padding: 20px;
+          }
+
+          .hero-icon {
+            width: 48px;
+            height: 48px;
+            font-size: 28px;
+          }
+
+          .stat-card {
+            padding: 15px;
           }
 
           .estimate-card,
-          .active-card,
-          .rates-card {
+          .active-section,
+          .rates-section {
             padding: 17px;
+          }
+
+          .investment-details {
+            gap: 7px;
+          }
+
+          .investment-details span,
+          .investment-details strong {
+            font-size: 10px;
           }
         }
       `}</style>
