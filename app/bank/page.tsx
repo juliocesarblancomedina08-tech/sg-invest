@@ -150,9 +150,9 @@ export default function BankPage() {
 
     const newBalance = balance + value;
 
-    saveMovement("Depósito de demostración", value, newBalance);
+    saveMovement("Crédito de demostración", value, newBalance);
     setAmount("");
-    setMessage("Depósito de prueba registrado correctamente.");
+    setMessage("Crédito ficticio registrado correctamente.");
   }
 
   function simulateWithdrawal() {
@@ -170,9 +170,9 @@ export default function BankPage() {
 
     const newBalance = balance - value;
 
-    saveMovement("Retiro de demostración", -value, newBalance);
+    saveMovement("Débito de demostración", -value, newBalance);
     setAmount("");
-    setMessage("Retiro de prueba registrado correctamente.");
+    setMessage("Movimiento ficticio registrado correctamente.");
   }
 
   if (!ready) {
@@ -181,10 +181,12 @@ export default function BankPage() {
         minHeight: "100vh",
         display: "grid",
         placeItems: "center",
-        color: "#1762d5",
-        fontWeight: 800
+        background: "#07152d",
+        color: "#62c7ff",
+        fontWeight: 900,
+        letterSpacing: 2
       }}>
-        CARGANDO BANCO...
+        CARGANDO SG INVEST...
       </main>
     );
   }
@@ -192,61 +194,90 @@ export default function BankPage() {
   return (
     <main style={{
       minHeight: "100vh",
-      paddingBottom: 100,
-      background: "linear-gradient(145deg, #f8fbff, #edf5ff)",
-      color: "#172b45",
+      paddingBottom: 105,
+      background: "linear-gradient(145deg, #07152d, #0b2345 55%, #102f58)",
+      color: "#ffffff",
       fontFamily: "Arial, Helvetica, sans-serif"
     }}>
+
       <header style={{
-        padding: "20px 5%",
-        background: "#ffffff",
-        borderBottom: "1px solid #e5eefb"
+        padding: "22px 5% 25px",
+        background: "rgba(5, 17, 38, 0.85)",
+        borderBottom: "1px solid rgba(93, 178, 255, 0.18)"
       }}>
         <Link href="/dashboard" style={{
-          color: "#1762d5",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "10px 15px",
+          border: "1px solid rgba(91, 181, 255, 0.4)",
+          borderRadius: 12,
+          color: "#76caff",
           fontWeight: 800,
-          textDecoration: "none"
+          fontSize: 13,
+          textDecoration: "none",
+          background: "rgba(30, 115, 210, 0.12)"
         }}>
           ← Volver al inicio
         </Link>
 
         <h1 style={{
-          fontSize: 27,
+          fontSize: 29,
           fontWeight: 900,
-          marginTop: 18
+          marginTop: 23,
+          letterSpacing: -0.8
         }}>
-          Banco SC
+          Banco <span style={{ color: "#45baff" }}>SC</span>
         </h1>
 
         <p style={{
-          color: "#718096",
+          color: "#9bb5d3",
           fontSize: 13,
           marginTop: 7
         }}>
-          Centro de operaciones de demostración.
+          Centro de operaciones de SG INVEST.
         </p>
       </header>
 
       <section style={{
         maxWidth: 850,
         margin: "auto",
-        padding: "24px 5%"
+        padding: "25px 5%"
       }}>
+
+        {/* SALDO */}
         <div style={{
+          position: "relative",
+          overflow: "hidden",
           padding: 25,
-          borderRadius: 23,
-          color: "#ffffff",
-          background: "linear-gradient(125deg, #1454bd, #3989ed, #65b4ff)",
-          boxShadow: "0 15px 35px rgba(23, 98, 213, 0.18)"
+          borderRadius: 24,
+          background: "linear-gradient(125deg, #1261ce, #168fe8, #35c3ed)",
+          boxShadow: "0 18px 40px rgba(0, 139, 255, 0.2)"
         }}>
-          <p style={{ fontSize: 12, opacity: 0.9 }}>
+          <div style={{
+            position: "absolute",
+            width: 180,
+            height: 180,
+            borderRadius: "50%",
+            background: "rgba(255,255,255,0.08)",
+            right: -65,
+            top: -85
+          }} />
+
+          <p style={{
+            fontSize: 12,
+            fontWeight: 800,
+            letterSpacing: 1.2,
+            opacity: 0.9
+          }}>
             SALDO SIMULADO DISPONIBLE
           </p>
 
           <h2 style={{
-            fontSize: 34,
+            fontSize: 36,
             fontWeight: 900,
-            marginTop: 12
+            marginTop: 13,
+            letterSpacing: -1
           }}>
             {balance.toFixed(4)} SC
           </h2>
@@ -254,43 +285,126 @@ export default function BankPage() {
           <p style={{
             fontSize: 11,
             marginTop: 10,
-            opacity: 0.85
+            opacity: 0.9
           }}>
-            Silver Coin · Cuenta de demostración
+            Silver Coin · Moneda ficticia de demostración
           </p>
         </div>
 
+        {/* MÉTODO DE PAGO */}
         <div style={{
-          background: "#ffffff",
-          border: "1px solid #e4edfa",
-          borderRadius: 20,
-          padding: 20,
-          marginTop: 22,
-          boxShadow: "0 8px 25px rgba(30, 90, 160, 0.06)"
+          marginTop: 25,
+          marginBottom: 14
+        }}>
+          <p style={{
+            fontSize: 12,
+            color: "#63c5ff",
+            fontWeight: 900,
+            letterSpacing: 1.5,
+            marginBottom: 12
+          }}>
+            SELECCIONE MÉTODO DE PAGO
+          </p>
+
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: 19,
+            borderRadius: 17,
+            background: "linear-gradient(120deg, #102e53, #153e6b)",
+            border: "1px solid #258bd0",
+            boxShadow: "0 8px 25px rgba(0,0,0,0.15)"
+          }}>
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 13
+            }}>
+              <div style={{
+                width: 46,
+                height: 46,
+                display: "grid",
+                placeItems: "center",
+                borderRadius: 13,
+                background: "rgba(40, 190, 150, 0.14)",
+                color: "#50e0b1",
+                fontSize: 23,
+                fontWeight: 900
+              }}>
+                ₮
+              </div>
+
+              <div>
+                <h2 style={{
+                  fontSize: 16,
+                  fontWeight: 900
+                }}>
+                  USDT (BEP20)
+                </h2>
+
+                <p style={{
+                  fontSize: 11,
+                  color: "#9db9d7",
+                  marginTop: 5
+                }}>
+                  Opción de método · Modo demostración
+                </p>
+              </div>
+            </div>
+
+            <div style={{
+              width: 23,
+              height: 23,
+              borderRadius: "50%",
+              border: "2px solid #50caff",
+              display: "grid",
+              placeItems: "center"
+            }}>
+              <div style={{
+                width: 11,
+                height: 11,
+                borderRadius: "50%",
+                background: "#50caff"
+              }} />
+            </div>
+          </div>
+        </div>
+
+        {/* OPERACIONES */}
+        <div style={{
+          background: "linear-gradient(145deg, #102747, #0c203c)",
+          border: "1px solid rgba(93, 178, 255, 0.2)",
+          borderRadius: 21,
+          padding: 21,
+          marginTop: 20,
+          boxShadow: "0 12px 30px rgba(0,0,0,0.16)"
         }}>
           <h2 style={{
             fontSize: 18,
             fontWeight: 900
           }}>
-            Operaciones de prueba
+            Operaciones de demostración
           </h2>
 
           <p style={{
-            color: "#718096",
+            color: "#9bb5d3",
             fontSize: 12,
-            marginTop: 7,
-            lineHeight: 1.6
+            marginTop: 8,
+            lineHeight: 1.7
           }}>
-            Introduce una cantidad para comprobar cómo se reflejan
-            los movimientos en el saldo local de demostración.
+            Introduce una cantidad ficticia para comprobar cómo se
+            actualiza tu saldo de Silver Coin.
           </p>
 
           <label style={{
             display: "block",
-            marginTop: 20,
-            marginBottom: 8,
+            marginTop: 21,
+            marginBottom: 9,
             fontSize: 13,
-            fontWeight: 700
+            fontWeight: 800,
+            color: "#dcecff"
           }}>
             Cantidad en SC
           </label>
@@ -301,15 +415,21 @@ export default function BankPage() {
             max="1000"
             step="0.0001"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              setMessage("");
+            }}
             placeholder="Ejemplo: 10"
             style={{
               width: "100%",
-              padding: 14,
-              border: "1px solid #dce8f8",
-              borderRadius: 12,
-              outlineColor: "#1762d5",
-              fontSize: 15
+              boxSizing: "border-box",
+              padding: 15,
+              border: "1px solid #28517b",
+              borderRadius: 13,
+              outline: "none",
+              fontSize: 15,
+              color: "#ffffff",
+              background: "#081a31"
             }}
           />
 
@@ -317,51 +437,62 @@ export default function BankPage() {
             onClick={simulateDeposit}
             style={{
               width: "100%",
-              marginTop: 16,
-              padding: 15,
+              marginTop: 17,
+              padding: 16,
               border: 0,
-              borderRadius: 12,
-              background: "#1762d5",
+              borderRadius: 13,
+              background: "linear-gradient(100deg, #1475e5, #20b5ee)",
               color: "#ffffff",
-              fontWeight: 800
+              fontWeight: 900,
+              fontSize: 14,
+              cursor: "pointer",
+              boxShadow: "0 8px 20px rgba(20, 117, 229, 0.2)"
             }}
           >
-            + Probar depósito
+            + Añadir SC de prueba
           </button>
 
           <button
             onClick={simulateWithdrawal}
             style={{
               width: "100%",
-              marginTop: 10,
+              marginTop: 11,
               padding: 15,
-              border: "1px solid #dce8f8",
-              borderRadius: 12,
-              background: "#f5f9ff",
-              color: "#1762d5",
-              fontWeight: 800
+              border: "1px solid #31577e",
+              borderRadius: 13,
+              background: "#122d4d",
+              color: "#9bd5ff",
+              fontWeight: 900,
+              fontSize: 14,
+              cursor: "pointer"
             }}
           >
-            − Probar retiro
+            − Restar SC de prueba
           </button>
 
           {message && (
-            <p style={{
+            <div style={{
               marginTop: 15,
-              color: "#1762d5",
+              padding: 12,
+              borderRadius: 11,
+              background: "rgba(36, 157, 222, 0.12)",
+              border: "1px solid rgba(65, 176, 240, 0.25)",
+              color: "#8ed6ff",
               fontSize: 12,
-              fontWeight: 700
+              fontWeight: 700,
+              lineHeight: 1.5
             }}>
               {message}
-            </p>
+            </div>
           )}
         </div>
 
+        {/* HISTORIAL */}
         <div style={{
-          background: "#ffffff",
-          border: "1px solid #e4edfa",
-          borderRadius: 20,
-          padding: 20,
+          background: "linear-gradient(145deg, #102747, #0c203c)",
+          border: "1px solid rgba(93, 178, 255, 0.2)",
+          borderRadius: 21,
+          padding: 21,
           marginTop: 22
         }}>
           <h2 style={{
@@ -375,10 +506,10 @@ export default function BankPage() {
           {movements.length === 0 ? (
             <div style={{
               textAlign: "center",
-              padding: "25px 10px",
-              color: "#94a3b8"
+              padding: "28px 10px",
+              color: "#7896b8"
             }}>
-              <div style={{ fontSize: 30 }}>▤</div>
+              <div style={{ fontSize: 32 }}>▤</div>
               <p style={{ fontSize: 13, marginTop: 10 }}>
                 Todavía no tienes movimientos de prueba.
               </p>
@@ -393,20 +524,21 @@ export default function BankPage() {
                   alignItems: "center",
                   gap: 12,
                   padding: "14px 0",
-                  borderBottom: "1px solid #edf2fa"
+                  borderBottom: "1px solid rgba(130, 180, 225, 0.12)"
                 }}
               >
                 <div>
                   <p style={{
                     fontSize: 13,
-                    fontWeight: 800
+                    fontWeight: 800,
+                    color: "#e4f2ff"
                   }}>
                     {movement.description}
                   </p>
 
                   <p style={{
                     fontSize: 10,
-                    color: "#94a3b8",
+                    color: "#7896b8",
                     marginTop: 5
                   }}>
                     {new Date(movement.date).toLocaleString("es-ES")}
@@ -414,7 +546,7 @@ export default function BankPage() {
                 </div>
 
                 <strong style={{
-                  color: movement.amount >= 0 ? "#16865b" : "#d34b58",
+                  color: movement.amount >= 0 ? "#50d9a3" : "#ff8291",
                   fontSize: 13,
                   whiteSpace: "nowrap"
                 }}>
@@ -426,21 +558,25 @@ export default function BankPage() {
           )}
         </div>
 
+        {/* AVISO */}
         <div style={{
-          marginTop: 20,
-          padding: 15,
-          borderRadius: 14,
-          background: "#fff8e6",
-          color: "#805b12",
+          marginTop: 21,
+          padding: 16,
+          borderRadius: 15,
+          background: "rgba(255, 190, 70, 0.09)",
+          border: "1px solid rgba(255, 190, 70, 0.25)",
+          color: "#f5cd83",
           fontSize: 11,
-          lineHeight: 1.7
+          lineHeight: 1.8
         }}>
-          <strong>Advertencia:</strong> las operaciones son simulaciones
-          locales. No existe conexión bancaria, dinero real, pagos
-          ni retiros de fondos.
+          <strong>IMPORTANTE:</strong> USDT (BEP20) aparece únicamente
+          como referencia visual. Esta página no acepta criptomonedas,
+          no genera direcciones de depósito y no procesa pagos reales.
+          Los SC y todos los movimientos son ficticios y locales.
         </div>
       </section>
 
+      {/* NAVEGACIÓN */}
       <nav style={{
         position: "fixed",
         bottom: 0,
@@ -450,9 +586,9 @@ export default function BankPage() {
         display: "flex",
         justifyContent: "space-around",
         padding: "13px 5% calc(13px + env(safe-area-inset-bottom))",
-        background: "rgba(255,255,255,0.97)",
-        borderTop: "1px solid #e1eafa",
-        backdropFilter: "blur(12px)"
+        background: "rgba(5, 17, 38, 0.97)",
+        borderTop: "1px solid rgba(93, 178, 255, 0.2)",
+        backdropFilter: "blur(15px)"
       }}>
         {[
           { href: "/tasks", icon: "✓", label: "Tareas" },
@@ -465,7 +601,7 @@ export default function BankPage() {
             key={item.href}
             href={item.href}
             style={{
-              color: item.href === "/bank" ? "#1762d5" : "#64748b",
+              color: item.href === "/bank" ? "#50caff" : "#7896b8",
               textDecoration: "none",
               display: "flex",
               flexDirection: "column",
