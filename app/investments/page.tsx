@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -8,7 +7,7 @@ export default function InvestmentsPage() {
     <main
       style={{
         minHeight: "100vh",
-        padding: "24px 18px 110px",
+        padding: "24px 18px 35px", // <-- CORREGIDO: eliminado el espacio de 110px para el nav
         background:
           "radial-gradient(circle at top right, #dbeafe 0%, transparent 35%), linear-gradient(160deg, #f8fbff, #eef4ff)",
         color: "#14213d",
@@ -119,4 +118,4 @@ export default function InvestmentsPage() {
       </div>
     </main>
   );
-}
+            }
