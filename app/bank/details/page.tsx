@@ -9,50 +9,187 @@ export default function PaymentDetailsPage() {
   const router = useRouter();
 
   const [ready, setReady] = useState(false);
-  const [amount, setAmount] = useState("0.00");
+  const [amount, setAmount] = useState("0");
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [requestId, setRequestId] = useState("");
 
-  const walletAddress = "0x67212308Dc647B93d8a15450f70cD8Ff28a02B20";
+  const walletAddress =
+    "0x67212308Dc647B93d8a15450f70cD8Ff28a02B20";
 
   useEffect(() => {
+    let active = true;
+
     async function initialize() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      if (!session) {
-        router.replace("/login");
-        return;
+        if (!active) return;
+
+        if (!session) {
+          router.replace("/login");
+          return;
+        }
+
+        const params = new URLSearchParams(
+          window.location.search
+        );
+
+        const requestedAmount =
+          params.get("amount") || "";
+
+        const validFormat =
+          /^\d+(\.\d{1,18})?$/.test(requestedAmount);
+
+        const numericAmount = Number(requestedAmount);
+
+        if (
+          !validFormat ||
+          !Number.isFinite(numericAmount) ||
+          numericAmount < 1 ||
+          numericAmount > 1000
+        ) {
+          router.replace("/bank");
+          return;
+        }
+
+        setAmount(requestedAmount);
+
+        // Crear o recuperar la reserva en Supabase.
+        const { data, error: rpcError } =
+          await supabase.rpc(
+            "sg_create_deposit_request",
+            {
+              p_amount: requestedAmount,
+            }
+          );
+
+        if (!active) return;
+
+        if (rpcError) {
+          setError(
+            rpcError.message ||
+              "No se pudo crear la reserva."
+          );
+          setReady(true);
+          return;
+        }
+
+        if (!data || !data.success) {
+          setError(
+            data?.message ||
+              "No se pudo reservar esta cantidad."
+          );
+          setReady(true);
+          return;
+        }
+
+        if (
+          !data.request_id ||
+          !data.expires_at
+        ) {
+          setError(
+            "La reserva no devolvió los datos necesarios. Contacta con soporte."
+          );
+          setReady(true);
+          return;
+        }
+
+        const expiration =
+          new Date(data.expires_at).getTime();
+
+        if (
+          !Number.isFinite(expiration) ||
+          expiration <= Date.now()
+        ) {
+          setError(
+            "La reserva ha vencido. Regresa e intenta nuevamente."
+          );
+          setReady(true);
+          return;
+        }
+
+        setRequestId(data.request_id);
+        setExpiresAt(data.expires_at);
+        setSecondsLeft(
+          Math.max(
+            0,
+            Math.floor(
+              (expiration - Date.now()) / 1000
+            )
+          )
+        );
+
+        setReady(true);
+      } catch {
+        if (active) {
+          setError(
+            "Ocurrió un error al conectar con el sistema de reservas."
+          );
+          setReady(true);
+        }
       }
-
-      const params = new URLSearchParams(window.location.search);
-      const requestedAmount = Number(params.get("amount"));
-
-      if (
-        !Number.isFinite(requestedAmount) ||
-        requestedAmount < 1 ||
-        requestedAmount > 1000
-      ) {
-        router.replace("/bank");
-        return;
-      }
-
-      setAmount(requestedAmount.toFixed(2));
-      setReady(true);
     }
 
     initialize();
+
+    return () => {
+      active = false;
+    };
   }, [router]);
+
+  // Cuenta regresiva de la reserva.
+  useEffect(() => {
+    if (!expiresAt || error) return;
+
+    const updateCountdown = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil(
+          (new Date(expiresAt).getTime() -
+            Date.now()) /
+            1000
+        )
+      );
+
+      setSecondsLeft(remaining);
+    };
+
+    updateCountdown();
+
+    const interval = window.setInterval(
+      updateCountdown,
+      1000
+    );
+
+    return () => window.clearInterval(interval);
+  }, [expiresAt, error]);
 
   async function copyAddress() {
     try {
-      await navigator.clipboard.writeText(walletAddress);
+      await navigator.clipboard.writeText(
+        walletAddress
+      );
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(
+        () => setCopied(false),
+        2000
+      );
     } catch {
       setCopied(false);
     }
   }
+
+  const minutes = Math.floor(secondsLeft / 60);
+  const seconds = secondsLeft % 60;
+
+  const formattedTime =
+    `${String(minutes).padStart(2, "0")}:` +
+    `${String(seconds).padStart(2, "0")}`;
 
   if (!ready) {
     return (
@@ -93,6 +230,84 @@ export default function PaymentDetailsPage() {
     );
   }
 
+  if (error || secondsLeft <= 0) {
+    return (
+      <main className="page">
+        <div className="message-card">
+          <div className="message-icon">
+            {error ? "!" : "⌛"}
+          </div>
+
+          <h1>
+            {error
+              ? "No se pudo reservar"
+              : "Reserva vencida"}
+          </h1>
+
+          <p>
+            {error ||
+              "Tu tiempo de reserva de 10 minutos ha terminado. La cantidad volverá a estar disponible cuando el sistema procese su vencimiento."}
+          </p>
+
+          <button
+            onClick={() => router.push("/bank")}
+          >
+            VOLVER AL BANCO
+          </button>
+        </div>
+
+        <style jsx>{`
+          .page {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            background: #050b18;
+            color: white;
+            font-family: Arial, sans-serif;
+          }
+
+          .message-card {
+            width: 100%;
+            max-width: 430px;
+            padding: 30px;
+            text-align: center;
+            border: 1px solid #29415f;
+            border-radius: 18px;
+            background: #0f1f35;
+          }
+
+          .message-icon {
+            font-size: 42px;
+            color: #42c4ff;
+          }
+
+          h1 {
+            font-size: 23px;
+          }
+
+          p {
+            color: #9cb1cb;
+            font-size: 13px;
+            line-height: 1.7;
+          }
+
+          button {
+            width: 100%;
+            margin-top: 20px;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: #087cff;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+          }
+        `}</style>
+      </main>
+    );
+  }
+
   return (
     <main className="page">
       <div className="container">
@@ -121,6 +336,17 @@ export default function PaymentDetailsPage() {
         </div>
 
         <section className="card">
+
+          <div className="reservation">
+            <div>
+              <strong>RESERVA ACTIVA</strong>
+              <p>Tiempo disponible para realizar el pago</p>
+            </div>
+
+            <span className="timer">
+              {formattedTime}
+            </span>
+          </div>
 
           <div className="section-heading">
             <span className="number">01</span>
@@ -200,11 +426,18 @@ export default function PaymentDetailsPage() {
               <strong>INFORMACIÓN IMPORTANTE</strong>
 
               <p>
-                Envía únicamente USDT por la red BNB Smart Chain
-                (BEP20). No envíes otras monedas ni utilices
-                otras redes.
+                Envía únicamente USDT por la red BNB Smart
+                Chain (BEP20). No envíes otras monedas ni
+                utilices otras redes. La reserva es
+                temporal y vence al terminar la cuenta
+                regresiva.
               </p>
             </div>
+          </div>
+
+          <div className="request-reference">
+            Referencia de reserva:
+            <span>{requestId}</span>
           </div>
 
           <button
@@ -317,6 +550,36 @@ export default function PaymentDetailsPage() {
           box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
         }
 
+        .reservation {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 24px;
+          padding: 15px;
+          border: 1px solid #176a62;
+          border-radius: 12px;
+          background: rgba(13, 110, 90, 0.13);
+        }
+
+        .reservation strong {
+          color: #42e3ad;
+          font-size: 11px;
+        }
+
+        .reservation p {
+          margin: 5px 0 0;
+          color: #9cb1cb;
+          font-size: 10px;
+        }
+
+        .timer {
+          color: #42e3ad;
+          font-size: 23px;
+          font-weight: bold;
+          font-variant-numeric: tabular-nums;
+        }
+
         .section-heading {
           display: flex;
           align-items: center;
@@ -365,6 +628,7 @@ export default function PaymentDetailsPage() {
           margin: 10px 0;
           font-size: 30px;
           color: white;
+          overflow-wrap: anywhere;
         }
 
         .amount-divider {
@@ -475,8 +739,6 @@ export default function PaymentDetailsPage() {
           letter-spacing: 1px;
         }
 
-        /* CONTENEDOR QR SIN FONDO BLANCO EXTERIOR */
-
         .qr-placeholder {
           width: 280px;
           max-width: 100%;
@@ -541,6 +803,19 @@ export default function PaymentDetailsPage() {
           line-height: 1.6;
         }
 
+        .request-reference {
+          margin-top: 18px;
+          color: #8195b2;
+          font-size: 10px;
+          line-height: 1.8;
+        }
+
+        .request-reference span {
+          display: block;
+          overflow-wrap: anywhere;
+          color: #42c4ff;
+        }
+
         .back-main {
           width: 100%;
           margin-top: 23px;
@@ -579,6 +854,10 @@ export default function PaymentDetailsPage() {
 
           .qr-placeholder {
             width: 260px;
+          }
+
+          .timer {
+            font-size: 19px;
           }
         }
       `}</style>
