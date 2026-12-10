@@ -1,4 +1,3 @@
-
 "use client";
 
 import { FormEvent, useState } from "react";
@@ -262,40 +261,33 @@ export default function RegisterPage() {
           animation: appear 0.6s ease both;
         }
 
-        /* NUEVO BOTÓN REGRESAR */
+        /* 🎨 ESTILO PREMIUM PARA REGRESAR */
         .back-button {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 9px;
-          min-height: 39px;
-          padding: 8px 15px;
+          gap: 11px;
+          padding: 12px 22px;
           margin-bottom: 20px;
-          border: 1px solid rgba(65, 207, 255, 0.65);
-          border-radius: 12px;
-          background: linear-gradient(
-            135deg,
-            rgba(0, 205, 255, 0.15),
-            rgba(20, 105, 255, 0.18)
-          );
-          color: #a9edff;
-          font-size: 13px;
-          font-weight: 800;
+          border-radius: 30px;
+          background: linear-gradient(135deg, #168aff, #0751d8 65%, #063caa);
+          color: #ffffff;
+          font-size: 14px;
+          font-weight: 900;
           text-decoration: none;
-          box-shadow: 0 0 13px rgba(0, 210, 255, 0.12);
-          transition: 0.25s ease;
+          border: 2px solid rgba(255, 255, 255, 0.8);
+          box-shadow: 0 9px 22px rgba(16, 91, 220, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.5);
+          transition: 0.3s ease;
         }
 
         .back-button span {
-          font-size: 19px;
-          line-height: 1;
+          font-size: 20px;
+          margin-bottom: 2px;
         }
 
         .back-button:hover {
-          background: rgba(0, 215, 255, 0.23);
-          border-color: #00eaff;
-          box-shadow: 0 0 19px rgba(0, 220, 255, 0.3);
-          transform: translateX(-3px);
+          transform: translateY(-2px);
+          box-shadow: 0 12px 25px rgba(16, 91, 220, 0.6), inset 0 2px 4px rgba(255, 255, 255, 0.5);
         }
 
         .brand-area {
@@ -495,7 +487,7 @@ export default function RegisterPage() {
           white-space: nowrap;
         }
 
-        /* NUEVO DISEÑO INICIAR SESIÓN */
+        /* 🎨 ESTILO PREMIUM PARA INICIAR SESIÓN */
         .login-link {
           width: 100%;
           min-height: 57px;
@@ -504,38 +496,27 @@ export default function RegisterPage() {
           align-items: center;
           justify-content: center;
           gap: 13px;
-          border: 1px solid #36e5ff;
+          border: 2px solid #36e5ff;
           border-radius: 16px;
-          color: white;
-          background: linear-gradient(
-            105deg,
-            #087cff,
-            #0752d5 55%,
-            #073b9f
-          );
+          color: #ffffff;
+          background: rgba(0, 205, 255, 0.15);
           font-size: 15px;
           font-weight: 900;
           letter-spacing: 1px;
           text-decoration: none;
-          box-shadow:
-            0 7px 22px rgba(0, 100, 255, 0.3),
-            0 0 17px rgba(0, 220, 255, 0.24),
-            inset 0 1px 5px rgba(255, 255, 255, 0.25);
-          transition: 0.25s ease;
+          box-shadow: 
+            0 7px 22px rgba(0, 100, 255, 0.2), 
+            inset 0 0 15px rgba(0, 220, 255, 0.2);
+          transition: 0.3s ease;
         }
 
         .login-link:hover {
           transform: translateY(-3px);
+          background: rgba(0, 205, 255, 0.25);
           border-color: #8af5ff;
-          background: linear-gradient(
-            105deg,
-            #00cde8,
-            #087cff 60%,
-            #0752d5
-          );
-          box-shadow:
-            0 10px 28px rgba(0, 130, 255, 0.4),
-            0 0 25px rgba(0, 220, 255, 0.4);
+          box-shadow: 
+            0 10px 28px rgba(0, 130, 255, 0.4), 
+            inset 0 0 20px rgba(0, 220, 255, 0.4);
         }
 
         .login-link:active {
@@ -691,4 +672,4 @@ export default function RegisterPage() {
       `}</style>
     </main>
   );
-}
+  }
