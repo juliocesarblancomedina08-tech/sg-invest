@@ -98,10 +98,10 @@ export default function AutomaticInvestmentPage() {
         setBalance(Number(walletResult.data?.balance || 0));
       }
 
+      // Si ocurre un error al cargar las simulaciones,
+      // no mostramos ningún mensaje en pantalla.
       if (investmentResult.error) {
-        setError(
-          "No se pudieron cargar las simulaciones. Comprueba que la tabla sg_automatic_investments esté creada."
-        );
+        setInvestments([]);
       } else {
         setInvestments((investmentResult.data || []) as Investment[]);
       }
@@ -125,15 +125,6 @@ export default function AutomaticInvestmentPage() {
     () =>
       investments.reduce(
         (total, investment) => total + Number(investment.principal || 0),
-        0
-      ),
-    [investments]
-  );
-
-  const totalEstimatedProfit = useMemo(
-    () =>
-      investments.reduce(
-        (total, investment) => total + getProfit(investment),
         0
       ),
     [investments]
@@ -181,7 +172,7 @@ export default function AutomaticInvestmentPage() {
         </header>
 
         <section className="stats">
-          <article className="stat-card">
+          <article className="stat-card capital-stat">
             <span>CAPITAL INVERTIDO</span>
             <strong>{loading ? "..." : formatSC(totalInvested)} SC</strong>
             <small>Capital en simulaciones activas</small>
@@ -483,12 +474,13 @@ export default function AutomaticInvestmentPage() {
 
         .stats {
           display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-columns: 1fr;
           gap: 14px;
           margin-bottom: 18px;
         }
 
         .stat-card {
+          width: 100%;
           padding: 20px;
           border: 1px solid #233f5d;
           border-radius: 16px;
@@ -513,6 +505,11 @@ export default function AutomaticInvestmentPage() {
         .stat-card small {
           color: #829bb6;
           font-size: 11px;
+        }
+
+        .capital-stat {
+          border-color: #3974ad;
+          background: linear-gradient(140deg, #173b63, #10263e);
         }
 
         .wallet-stat {
@@ -867,7 +864,7 @@ export default function AutomaticInvestmentPage() {
           }
 
           .stat-card {
-            padding: 15px;
+            padding: 17px;
           }
 
           .estimate-card,
