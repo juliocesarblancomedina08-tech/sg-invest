@@ -13,7 +13,6 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,9 +48,9 @@ export default function RegisterPage() {
         password,
         options: {
           data: {
-            username: username.trim()
-          }
-        }
+            username: username.trim(),
+          },
+        },
       });
 
       if (registerError) {
@@ -61,7 +60,7 @@ export default function RegisterPage() {
 
       if (!data.session) {
         setError(
-          "La cuenta se creó, pero no se inició sesión. Comprueba que Confirm email esté desactivado en Supabase."
+          "La cuenta se creó, pero no se inició sesión. Comprueba la configuración de confirmación de correo en Supabase."
         );
         return;
       }
@@ -203,7 +202,7 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-6">
-          SG INVEST · Silver Coin (SC) · Simulación de demostración
+          SG INVEST · Silver Coin (SC) · Simulación educativa. SC es ficticia.
         </p>
       </section>
     </main>
