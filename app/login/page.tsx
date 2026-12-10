@@ -1,4 +1,3 @@
-
 "use client";
 
 import { FormEvent, useState } from "react";
@@ -6,17 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
+type RecoveryStep = "login" | "code" | "password";
+
 export default function LoginPage() {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [step, setStep] = useState<RecoveryStep>("login");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setNotice("");
 
     if (!email.trim() || !password) {
       setError("Completa todos los campos.");
@@ -46,6 +54,122 @@ export default function LoginPage() {
     }
   }
 
+  async function handleSendCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (!email.trim()) {
+      setError("Escribe el correo electrónico de tu cuenta.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error: recoveryError } =
+        await supabase.auth.resetPasswordForEmail(
+          email.trim().toLowerCase()
+        );
+
+      if (recoveryError) {
+        setError("No se pudo enviar el código. Inténtalo nuevamente.");
+        return;
+      }
+
+      setStep("code");
+      setNotice("Si el correo corresponde a una cuenta, recibirás un código de recuperación.");
+    } catch {
+      setError("Ocurrió un error al solicitar el código.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleVerifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (!/^\d{6}$/.test(code)) {
+      setError("Introduce el código de 6 dígitos recibido por correo.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: code,
+        type: "recovery",
+      });
+
+      if (verifyError) {
+        setError("El código no es válido o ha caducado. Solicita uno nuevo.");
+        return;
+      }
+
+      setStep("password");
+      setNotice("Código verificado. Ahora puedes crear tu nueva contraseña.");
+    } catch {
+      setError("No se pudo verificar el código. Inténtalo nuevamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleUpdatePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (newPassword.length < 8) {
+      setError("La contraseña debe tener al menos 8 caracteres.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) {
+        setError("No se pudo actualizar la contraseña. Inténtalo nuevamente.");
+        return;
+      }
+
+      await supabase.auth.signOut();
+
+      setPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setCode("");
+      setStep("login");
+      setNotice("¡Contraseña actualizada correctamente! Ya puedes iniciar sesión.");
+    } catch {
+      setError("Ocurrió un error al cambiar la contraseña.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function backToLogin() {
+    setStep("login");
+    setCode("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setError("");
+    setNotice("");
+  }
+
   return (
     <main className="login-page">
       <style>{`
@@ -56,26 +180,24 @@ export default function LoginPage() {
         html, body {
           margin: 0;
           width: 100%;
-          height: 100%;
-          overflow: hidden !important;
+          min-height: 100%;
         }
 
         body {
-          overscroll-behavior: none;
+          overscroll-behavior-y: contain;
         }
 
         .login-page {
           width: 100%;
-          height: 100vh;
-          height: 100dvh;
-          min-height: 0;
-          overflow: hidden;
-          position: fixed;
-          inset: 0;
+          min-height: 100vh;
+          min-height: 100svh;
+          position: relative;
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 12px 16px;
+          padding: 18px 16px;
+          overflow-x: hidden;
+          overflow-y: auto;
           color: white;
           font-family: Arial, Helvetica, sans-serif;
           background:
@@ -98,7 +220,7 @@ export default function LoginPage() {
         }
 
         .login-glow {
-          position: absolute;
+          position: fixed;
           width: 230px;
           height: 230px;
           border-radius: 50%;
@@ -123,9 +245,8 @@ export default function LoginPage() {
           z-index: 2;
           width: 100%;
           max-width: 440px;
-          max-height: 100%;
+          margin: auto;
           padding: 20px 25px 16px;
-          overflow: hidden;
           border: 1px solid rgba(55, 210, 255, .8);
           border-radius: 25px;
           background: linear-gradient(
@@ -160,7 +281,7 @@ export default function LoginPage() {
         }
 
         .login-brand h1 {
-          margin: 3px 0 3px;
+          margin: 3px 0;
           font-size: 30px;
           font-weight: 900;
           letter-spacing: 1px;
@@ -231,6 +352,33 @@ export default function LoginPage() {
           box-shadow: 0 0 0 3px rgba(0, 225, 235, .13);
         }
 
+        /* NUEVO ESTILO PROFESIONAL PARA EL BOTÓN DE OLVIDÉ CONTRASEÑA */
+        .forgot-password {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          margin: 2px 0 16px auto;
+          padding: 6px 14px;
+          border: 1px solid rgba(98, 234, 255, 0.5);
+          border-radius: 20px;
+          background: rgba(0, 220, 255, 0.08);
+          color: #62eaff;
+          font-size: 12px;
+          font-weight: 800;
+          cursor: pointer;
+          text-decoration: none;
+          transition: all 0.25s ease;
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15), inset 0 0 10px rgba(0, 220, 255, 0.1);
+        }
+
+        .forgot-password:hover {
+          background: rgba(0, 220, 255, 0.18);
+          border-color: #00e5ff;
+          color: white;
+          box-shadow: 0 6px 15px rgba(0, 220, 255, 0.25), inset 0 0 12px rgba(0, 220, 255, 0.2);
+          transform: translateY(-1px);
+        }
+
         .login-error {
           padding: 10px;
           margin: 10px 0;
@@ -240,6 +388,19 @@ export default function LoginPage() {
           color: #ffc4cd;
           font-size: 12px;
           text-align: center;
+          line-height: 1.5;
+        }
+
+        .login-notice {
+          padding: 11px;
+          margin: 10px 0;
+          border: 1px solid rgba(0, 225, 220, .45);
+          border-radius: 10px;
+          background: rgba(0, 180, 200, .12);
+          color: #b9faff;
+          font-size: 12px;
+          text-align: center;
+          line-height: 1.5;
         }
 
         .login-submit {
@@ -255,6 +416,11 @@ export default function LoginPage() {
           cursor: pointer;
           box-shadow: 0 0 22px rgba(0, 220, 255, .35);
           transition: .2s ease;
+        }
+
+        .login-submit:hover:not(:disabled) {
+          transform: translateY(-2px);
+          box-shadow: 0 0 28px rgba(0, 220, 255, .5);
         }
 
         .login-submit:disabled {
@@ -307,6 +473,36 @@ export default function LoginPage() {
           font-size: 10px;
           text-align: center;
           line-height: 1.5;
+        }
+
+        .recovery-description {
+          margin: -7px 0 20px;
+          color: #b9cce8;
+          font-size: 13px;
+          line-height: 1.6;
+          text-align: center;
+        }
+
+        .recovery-back {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 80%;
+          min-height: 45px;
+          margin: 15px auto 0;
+          border: 1px solid rgba(65, 200, 255, .65);
+          border-radius: 14px;
+          color: #dff8ff;
+          background: rgba(0, 25, 65, .65);
+          font-size: 13px;
+          font-weight: 800;
+          cursor: pointer;
+          transition: .2s ease;
+        }
+
+        .recovery-back:hover {
+          background: rgba(0, 200, 255, .15);
+          box-shadow: 0 0 15px rgba(0, 220, 255, .2);
         }
 
         @media (max-width: 480px) {
@@ -368,9 +564,17 @@ export default function LoginPage() {
             margin-top: 12px;
             font-size: 9px;
           }
+
+          .recovery-back {
+            width: 90%;
+          }
         }
 
         @media (max-height: 650px) {
+          .login-page {
+            align-items: flex-start;
+          }
+
           .login-card {
             padding-top: 10px;
             padding-bottom: 9px;
@@ -430,57 +634,210 @@ export default function LoginPage() {
           <p>SILVER COIN · SC</p>
         </header>
 
-        <h2 className="login-title">
-          INICIO DE <span>SESIÓN</span>
-        </h2>
+        {step === "login" && (
+          <>
+            <h2 className="login-title">
+              INICIO DE <span>SESIÓN</span>
+            </h2>
 
-        <form onSubmit={handleLogin}>
-          <div className="login-field">
-            <input
-              type="email"
-              className="login-input"
-              placeholder="Correo electrónico"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              required
-            />
-          </div>
+            <form onSubmit={handleLogin}>
+              <div className="login-field">
+                <input
+                  type="email"
+                  className="login-input"
+                  placeholder="Correo electrónico"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  required
+                />
+              </div>
 
-          <div className="login-field">
-            <input
-              type="password"
-              className="login-input"
-              placeholder="Tu contraseña"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </div>
+              <div className="login-field">
+                <input
+                  type="password"
+                  className="login-input"
+                  placeholder="Tu contraseña"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
 
-          {error && (
-            <div className="login-error">
-              {error}
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="forgot-password"
+                  onClick={() => {
+                    setStep("code");
+                    setError("");
+                    setNotice("");
+                  }}
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+
+              {error && <div className="login-error">{error}</div>}
+              {notice && <div className="login-notice">{notice}</div>}
+
+              <button
+                type="submit"
+                className="login-submit"
+                disabled={loading}
+              >
+                {loading ? "Iniciando sesión..." : "→ Entrar a SG INVEST"}
+              </button>
+            </form>
+
+            <div className="login-divider">
+              ¿Todavía no tienes una cuenta?
             </div>
-          )}
 
-          <button
-            type="submit"
-            className="login-submit"
-            disabled={loading}
-          >
-            {loading ? "Iniciando sesión..." : "→ Entrar a SG INVEST"}
-          </button>
-        </form>
+            {/* RUTA CORREGIDA A /register */}
+            <Link href="/register" className="login-register">
+              Crear una cuenta
+            </Link>
+          </>
+        )}
 
-        <div className="login-divider">
-          ¿Todavía no tienes una cuenta?
-        </div>
+        {step === "code" && (
+          <>
+            <h2 className="login-title">
+              RECUPERAR <span>CUENTA</span>
+            </h2>
 
-        <Link href="/registro" className="login-register">
-          Crear una cuenta
-        </Link>
+            <p className="recovery-description">
+              Escribe el correo electrónico vinculado a tu cuenta.
+              Te enviaremos un código de recuperación.
+            </p>
+
+            <form onSubmit={handleSendCode}>
+              <div className="login-field">
+                <input
+                  type="email"
+                  className="login-input"
+                  placeholder="Correo electrónico"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  required
+                />
+              </div>
+
+              {notice && <div className="login-notice">{notice}</div>}
+              {error && <div className="login-error">{error}</div>}
+
+              <button
+                type="submit"
+                className="login-submit"
+                disabled={loading}
+              >
+                {loading ? "Enviando código..." : "ENVIAR CÓDIGO"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              className="recovery-back"
+              onClick={backToLogin}
+            >
+              ← Volver al inicio de sesión
+            </button>
+
+            {notice && (
+              <form
+                onSubmit={handleVerifyCode}
+                style={{ marginTop: 18 }}
+              >
+                <div className="login-field">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="login-input"
+                    placeholder="Código de 6 dígitos"
+                    value={code}
+                    onChange={(event) =>
+                      setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    required
+                  />
+                </div>
+
+                {error && <div className="login-error">{error}</div>}
+
+                <button
+                  type="submit"
+                  className="login-submit"
+                  disabled={loading}
+                >
+                  {loading ? "Verificando..." : "VERIFICAR CÓDIGO"}
+                </button>
+              </form>
+            )}
+          </>
+        )}
+
+        {step === "password" && (
+          <>
+            <h2 className="login-title">
+              NUEVA <span>CONTRASEÑA</span>
+            </h2>
+
+            <p className="recovery-description">
+              Elige una contraseña nueva de al menos 8 caracteres.
+            </p>
+
+            <form onSubmit={handleUpdatePassword}>
+              <div className="login-field">
+                <input
+                  type="password"
+                  className="login-input"
+                  placeholder="Nueva contraseña"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </div>
+
+              <div className="login-field">
+                <input
+                  type="password"
+                  className="login-input"
+                  placeholder="Confirmar nueva contraseña"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+
+              {error && <div className="login-error">{error}</div>}
+              {notice && <div className="login-notice">{notice}</div>}
+
+              <button
+                type="submit"
+                className="login-submit"
+                disabled={loading}
+              >
+                {loading ? "Actualizando..." : "CAMBIAR CONTRASEÑA"}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              className="recovery-back"
+              onClick={backToLogin}
+            >
+              ← Volver al inicio de sesión
+            </button>
+          </>
+        )}
 
         <footer className="login-footer">
           SG INVEST · Silver Coin (SC) · Simulación educativa
@@ -488,4 +845,4 @@ export default function LoginPage() {
       </section>
     </main>
   );
-}
+            }
