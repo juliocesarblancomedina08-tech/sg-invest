@@ -5,11 +5,11 @@ import "./home.css";
 export default function HomePage() {
   return (
     <main className="landing">
-      <div className="background-glow glow-one" />
-      <div className="background-glow glow-two" />
+      <div className="background-glow glow-one" aria-hidden="true" />
+      <div className="background-glow glow-two" aria-hidden="true" />
 
       <header className="header">
-        <Link href="/" className="logo">
+        <Link href="/" className="logo" aria-label="SG INVEST, inicio">
           <span className="logo-icon">SG</span>
           <span>
             <strong>SG INVEST</strong>
@@ -62,6 +62,7 @@ export default function HomePage() {
             <span className="section-kicker">PLATAFORMA SG</span>
             <h2>Explora nuestras herramientas</h2>
           </div>
+
           <span className="swipe-label">DESLIZA →</span>
         </div>
 
@@ -110,10 +111,11 @@ export default function HomePage() {
 
       <footer className="footer">
         <div className="footer-logo">SG INVEST</div>
+
         <p>
           Plataforma de simulación educativa. SC es una moneda
           ficticia. Los resultados son ilustrativos y no representan
-          ganancias reales.
+          ganancias reales ni inversiones reales.
         </p>
       </footer>
     </main>
