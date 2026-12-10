@@ -99,7 +99,7 @@ export default function ProfilePage() {
   return (
     <main style={{
       minHeight: "100vh",
-      paddingBottom: 100,
+      paddingBottom: 35,
       background: "linear-gradient(145deg, #f8fbff, #edf5ff)",
       color: "#172b45",
       fontFamily: "Arial, Helvetica, sans-serif"
@@ -349,46 +349,6 @@ export default function ProfilePage() {
           SG INVEST · Silver Coin (SC)
         </p>
       </section>
-
-      <nav style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 10,
-        display: "flex",
-        justifyContent: "space-around",
-        padding: "13px 5% calc(13px + env(safe-area-inset-bottom))",
-        background: "rgba(255,255,255,0.97)",
-        borderTop: "1px solid #e1eafa",
-        backdropFilter: "blur(12px)"
-      }}>
-        {[
-          { href: "/tasks", icon: "✓", label: "Tareas" },
-          { href: "/bank", icon: "▤", label: "Banco" },
-          { href: "/dashboard", icon: "⌂", label: "Home" },
-          { href: "/profile", icon: "◎", label: "Perfil" },
-          { href: "/friends", icon: "♧", label: "Amigos" }
-        ].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            style={{
-              color: item.href === "/profile" ? "#1762d5" : "#64748b",
-              textDecoration: "none",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 5,
-              fontSize: 11,
-              fontWeight: 700
-            }}
-          >
-            <span style={{ fontSize: 21 }}>{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
     </main>
   );
 }
