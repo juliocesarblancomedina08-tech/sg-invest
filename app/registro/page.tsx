@@ -80,6 +80,13 @@ export default function RegisterPage() {
       <div className="background-glow glow-two" />
 
       <section className="register-card">
+
+        {/* BOTÓN REGRESAR */}
+        <Link href="/" className="back-button">
+          <span>←</span>
+          Regresar
+        </Link>
+
         <Link href="/" className="brand-area">
           <div className="logo-space">
             <img
@@ -168,8 +175,10 @@ export default function RegisterPage() {
           <span />
         </div>
 
+        {/* BOTÓN INICIAR SESIÓN */}
         <Link href="/login" className="login-link">
-          INICIAR SESIÓN
+          <span>INICIAR SESIÓN</span>
+          <span className="login-arrow">→</span>
         </Link>
 
         <p className="footer-text">
@@ -251,6 +260,42 @@ export default function RegisterPage() {
             inset 0 0 35px rgba(0, 170, 255, 0.08);
           backdrop-filter: blur(18px);
           animation: appear 0.6s ease both;
+        }
+
+        /* NUEVO BOTÓN REGRESAR */
+        .back-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          min-height: 39px;
+          padding: 8px 15px;
+          margin-bottom: 20px;
+          border: 1px solid rgba(65, 207, 255, 0.65);
+          border-radius: 12px;
+          background: linear-gradient(
+            135deg,
+            rgba(0, 205, 255, 0.15),
+            rgba(20, 105, 255, 0.18)
+          );
+          color: #a9edff;
+          font-size: 13px;
+          font-weight: 800;
+          text-decoration: none;
+          box-shadow: 0 0 13px rgba(0, 210, 255, 0.12);
+          transition: 0.25s ease;
+        }
+
+        .back-button span {
+          font-size: 19px;
+          line-height: 1;
+        }
+
+        .back-button:hover {
+          background: rgba(0, 215, 255, 0.23);
+          border-color: #00eaff;
+          box-shadow: 0 0 19px rgba(0, 220, 255, 0.3);
+          transform: translateX(-3px);
         }
 
         .brand-area {
@@ -450,28 +495,60 @@ export default function RegisterPage() {
           white-space: nowrap;
         }
 
+        /* NUEVO DISEÑO INICIAR SESIÓN */
         .login-link {
-          width: 75%;
-          min-height: 49px;
+          width: 100%;
+          min-height: 57px;
           margin: 0 auto;
           display: flex;
           align-items: center;
           justify-content: center;
-          border: 1.5px solid #00eaff;
-          border-radius: 15px;
+          gap: 13px;
+          border: 1px solid #36e5ff;
+          border-radius: 16px;
           color: white;
-          background: rgba(0, 20, 55, 0.55);
-          font-size: 14px;
-          font-weight: 800;
-          letter-spacing: 0.7px;
+          background: linear-gradient(
+            105deg,
+            #087cff,
+            #0752d5 55%,
+            #073b9f
+          );
+          font-size: 15px;
+          font-weight: 900;
+          letter-spacing: 1px;
           text-decoration: none;
-          box-shadow: 0 0 13px rgba(0, 220, 255, 0.13);
+          box-shadow:
+            0 7px 22px rgba(0, 100, 255, 0.3),
+            0 0 17px rgba(0, 220, 255, 0.24),
+            inset 0 1px 5px rgba(255, 255, 255, 0.25);
           transition: 0.25s ease;
         }
 
         .login-link:hover {
-          background: rgba(0, 220, 255, 0.13);
-          box-shadow: 0 0 20px rgba(0, 220, 255, 0.3);
+          transform: translateY(-3px);
+          border-color: #8af5ff;
+          background: linear-gradient(
+            105deg,
+            #00cde8,
+            #087cff 60%,
+            #0752d5
+          );
+          box-shadow:
+            0 10px 28px rgba(0, 130, 255, 0.4),
+            0 0 25px rgba(0, 220, 255, 0.4);
+        }
+
+        .login-link:active {
+          transform: scale(0.98);
+        }
+
+        .login-arrow {
+          font-size: 22px;
+          transition: transform 0.25s ease;
+        }
+
+        .login-link:hover .login-arrow {
+          transform: translateX(5px);
         }
 
         .footer-text {
@@ -558,7 +635,9 @@ export default function RegisterPage() {
           }
 
           .login-link {
-            width: 90%;
+            width: 100%;
+            min-height: 54px;
+            font-size: 14px;
           }
         }
 
