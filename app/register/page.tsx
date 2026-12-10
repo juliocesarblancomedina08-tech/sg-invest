@@ -10,13 +10,11 @@ export default function RegisterPage() {
   const router = useRouter();
 
   const [step, setStep] = useState<"register" | "verify">("register");
-
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [code, setCode] = useState("");
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -49,17 +47,15 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const { data, error: registerError } =
-        await supabase.auth.signUp({
-          email: email.trim().toLowerCase(),
-          password,
-          options: {
-            data: {
-              username: username.trim()
-            },
-            shouldCreateUser: true
+      const { data, error: registerError } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: {
+            username: username.trim()
           }
-        });
+        }
+      });
 
       if (registerError) {
         setError(registerError.message);
@@ -103,12 +99,13 @@ export default function RegisterPage() {
       });
 
       if (verifyError) {
-        setError("El código es incorrecto o ha caducado. Compruébalo e inténtalo nuevamente.");
+        setError(
+          "El código es incorrecto o ha caducado. Compruébalo e inténtalo nuevamente."
+        );
         return;
       }
 
       setSuccess("¡Correo verificado! Tu cuenta está lista.");
-
       router.replace("/dashboard");
       router.refresh();
     } catch {
@@ -165,11 +162,9 @@ export default function RegisterPage() {
             <>
               <div className="mb-7">
                 <span className="sg-badge">Únete a SG INVEST</span>
-
                 <h2 className="text-3xl font-black text-slate-900 mt-4">
                   Crear cuenta
                 </h2>
-
                 <p className="text-slate-500 mt-2 text-sm">
                   Regístrate y verifica tu correo electrónico.
                 </p>
@@ -180,7 +175,6 @@ export default function RegisterPage() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Nombre de usuario
                   </label>
-
                   <input
                     type="text"
                     className="sg-input w-full"
@@ -197,11 +191,10 @@ export default function RegisterPage() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Correo electrónico
                   </label>
-
                   <input
                     type="email"
                     className="sg-input w-full"
-                    placeholder="tu correo electrónico"
+                    placeholder="Tu correo electrónico"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     autoComplete="email"
@@ -213,7 +206,6 @@ export default function RegisterPage() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Contraseña
                   </label>
-
                   <input
                     type="password"
                     className="sg-input w-full"
@@ -230,7 +222,6 @@ export default function RegisterPage() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Confirmar contraseña
                   </label>
-
                   <input
                     type="password"
                     className="sg-input w-full"
@@ -267,15 +258,12 @@ export default function RegisterPage() {
             <>
               <div className="mb-7">
                 <span className="sg-badge">Verificación de correo</span>
-
                 <h2 className="text-3xl font-black text-slate-900 mt-4">
                   Confirma tu correo
                 </h2>
-
                 <p className="text-slate-500 mt-2 text-sm">
                   Introduce el código de 6 dígitos que enviamos a:
                 </p>
-
                 <p className="text-blue-700 font-bold mt-2 break-all">
                   {email}
                 </p>
@@ -286,7 +274,6 @@ export default function RegisterPage() {
                   <label className="block text-sm font-semibold text-slate-700 mb-2">
                     Código de verificación
                   </label>
-
                   <input
                     type="text"
                     inputMode="numeric"
@@ -362,7 +349,7 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-6">
-          SG INVEST · Silver Coin (SC)
+          SG INVEST · Silver Coin (SC) · Simulación de demostración
         </p>
       </section>
     </main>
