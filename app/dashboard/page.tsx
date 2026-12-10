@@ -32,10 +32,10 @@ const formatSC = (value: number) =>
 export default function DashboardPage() {
   const router = useRouter();
 
-  const [userEmail, setUserEmail] = useState("");
+  const [username, setUsername] = useState("Usuario");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [state, setState] = useState<DemoState>(INITIAL_STATE);
   const [ready, setReady] = useState(false);
-  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -54,10 +54,23 @@ export default function DashboardPage() {
         return;
       }
 
-      setUserEmail(user.email || "");
+      const metadata = user.user_metadata || {};
+
+      setUsername(
+        metadata.username ||
+        metadata.full_name ||
+        user.email?.split("@")[0] ||
+        "Usuario"
+      );
+
+      setAvatarUrl(metadata.avatar_url || "");
+
       storageKey = `sg_invest_demo_v1_${user.id}`;
 
-      let savedState = INITIAL_STATE;
+      let savedState = {
+        ...INITIAL_STATE,
+        lastTime: Date.now()
+      };
 
       try {
         const saved = localStorage.getItem(storageKey);
@@ -75,7 +88,10 @@ export default function DashboardPage() {
           };
         }
       } catch {
-        savedState = { ...INITIAL_STATE, lastTime: Date.now() };
+        savedState = {
+          ...INITIAL_STATE,
+          lastTime: Date.now()
+        };
       }
 
       if (!active) return;
@@ -86,6 +102,7 @@ export default function DashboardPage() {
       interval = setInterval(() => {
         setState((previous) => {
           const now = Date.now();
+
           const elapsed = Math.min(
             Math.max(0, now - previous.lastTime),
             24 * 60 * 60 * 1000
@@ -125,57 +142,24 @@ export default function DashboardPage() {
 
     return () => {
       active = false;
+
       if (interval) clearInterval(interval);
+
       subscription.unsubscribe();
     };
   }, [router]);
-
-  async function transferPending() {
-    if (state.pending < 0.001) {
-      setMessage("Necesitas al menos 0.001 SC de saldo pendiente.");
-      return;
-    }
-
-    const updated = {
-      ...state,
-      deposit: state.deposit + state.pending,
-      pending: 0,
-      lastTime: Date.now()
-    };
-
-    setState(updated);
-
-    const { data } = await supabase.auth.getSession();
-    const userId = data.session?.user?.id;
-
-    if (userId) {
-      localStorage.setItem(
-        `sg_invest_demo_v1_${userId}`,
-        JSON.stringify(updated)
-      );
-    }
-
-    setMessage("Transferencia de prueba completada.");
-  }
 
   async function logout() {
     await supabase.auth.signOut();
     router.replace("/login");
   }
 
-  const monthlyGeneration =
-    state.deposit * 1.5 + state.bonusMonthly;
-
-  const dailyGeneration = monthlyGeneration / 30;
-  const hourlyGeneration = dailyGeneration / 24;
-
-  const cardStyle = {
-    background: "#ffffff",
-    border: "1px solid #e4edfa",
-    borderRadius: 20,
-    padding: 20,
-    boxShadow: "0 8px 25px rgba(30, 90, 160, 0.06)"
-  } as const;
+  const initials = username
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 
   const navStyle = {
     color: "#64748b",
@@ -183,9 +167,11 @@ export default function DashboardPage() {
     display: "flex",
     flexDirection: "column" as const,
     alignItems: "center",
+    justifyContent: "center",
     gap: 5,
     fontSize: 11,
-    fontWeight: 700
+    fontWeight: 700,
+    flex: 1
   };
 
   if (!ready) {
@@ -211,234 +197,377 @@ export default function DashboardPage() {
       color: "#172b45",
       fontFamily: "Arial, Helvetica, sans-serif"
     }}>
+
       <header style={{
-        padding: "20px 5%",
+        padding: "18px 5%",
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
         background: "#ffffff",
         borderBottom: "1px solid #e5eefb"
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-          <div style={{
-            width: 43,
-            height: 43,
-            borderRadius: 14,
-            background: "linear-gradient(135deg, #1762d5, #55a5ff)",
-            color: "#ffffff",
-            display: "grid",
-            placeItems: "center",
-            fontWeight: 900,
-            fontSize: 22
-          }}>
-            S
-          </div>
 
-          <div>
-            <div style={{ fontWeight: 900, fontSize: 18 }}>
-              SG INVEST
+        <Link
+          href="/profile"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 11,
+            textDecoration: "none",
+            minWidth: 0
+          }}
+        >
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt="Foto de perfil"
+              style={{
+                width: 49,
+                height: 49,
+                borderRadius: "50%",
+                objectFit: "cover",
+                border: "3px solid #e2edff"
+              }}
+            />
+          ) : (
+            <div style={{
+              width: 49,
+              height: 49,
+              flexShrink: 0,
+              borderRadius: "50%",
+              background: "linear-gradient(135deg, #1762d5, #55a5ff)",
+              color: "#ffffff",
+              display: "grid",
+              placeItems: "center",
+              fontSize: 17,
+              fontWeight: 900,
+              border: "3px solid #e2edff"
+            }}>
+              {initials || "U"}
             </div>
-            <div style={{ color: "#1762d5", fontSize: 10, fontWeight: 800 }}>
-              SILVER COIN · SC
+          )}
+
+          <div style={{ minWidth: 0 }}>
+            <div style={{
+              color: "#718096",
+              fontSize: 11
+            }}>
+              Bienvenido
+            </div>
+
+            <div style={{
+              color: "#172b45",
+              fontSize: 15,
+              fontWeight: 900,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              maxWidth: 180
+            }}>
+              {username}
+            </div>
+
+            <div style={{
+              color: "#1762d5",
+              fontSize: 10,
+              fontWeight: 800
+            }}>
+              CUENTA SG INVEST
             </div>
           </div>
-        </div>
+        </Link>
 
         <button
-          onClick={logout}
+          type="button"
+          aria-label="Notificaciones"
+          onClick={() => router.push("/notifications")}
           style={{
+            width: 43,
+            height: 43,
+            flexShrink: 0,
+            borderRadius: 14,
             border: "1px solid #dce8f8",
             background: "#f5f9ff",
             color: "#1762d5",
-            borderRadius: 10,
-            padding: "10px 13px",
-            fontWeight: 700
+            fontSize: 22,
+            cursor: "pointer"
           }}
         >
-          Salir
+          ♧
         </button>
       </header>
 
       <section style={{
         maxWidth: 850,
         margin: "auto",
-        padding: "28px 5% 20px"
+        padding: "28px 5% 25px"
       }}>
-        <p style={{
-          color: "#1762d5",
-          fontSize: 12,
-          fontWeight: 800,
-          letterSpacing: 1.5
-        }}>
-          PANEL PRINCIPAL
-        </p>
-
-        <h1 style={{
-          fontSize: 27,
-          fontWeight: 900,
-          marginTop: 8
-        }}>
-          ¡Bienvenido!
-        </h1>
-
-        <p style={{
-          color: "#718096",
-          fontSize: 13,
-          marginTop: 6,
-          overflowWrap: "anywhere"
-        }}>
-          {userEmail}
-        </p>
 
         <div style={{
-          marginTop: 24,
-          padding: 25,
-          borderRadius: 24,
+          marginTop: 5,
+          padding: 23,
+          borderRadius: 25,
           color: "#ffffff",
           background: "linear-gradient(125deg, #1454bd, #3989ed, #65b4ff)",
-          boxShadow: "0 15px 35px rgba(23, 98, 213, 0.22)"
+          boxShadow: "0 15px 35px rgba(23, 98, 213, 0.22)",
+          position: "relative",
+          overflow: "hidden"
         }}>
-          <p style={{ fontSize: 13, opacity: 0.9 }}>
-            SALDO DE PRUEBA · SILVER COIN
-          </p>
-
-          <h2 style={{
-            fontSize: 35,
-            fontWeight: 900,
-            marginTop: 12
-          }}>
-            {formatSC(state.deposit)}
-          </h2>
 
           <div style={{
-            marginTop: 22,
-            paddingTop: 17,
-            borderTop: "1px solid rgba(255,255,255,0.25)",
+            position: "absolute",
+            width: 180,
+            height: 180,
+            borderRadius: "50%",
+            background: "rgba(255,255,255,0.08)",
+            right: -65,
+            top: -65
+          }} />
+
+          <div style={{
             display: "flex",
             justifyContent: "space-between",
-            gap: 10,
-            flexWrap: "wrap"
+            alignItems: "center",
+            gap: 12,
+            position: "relative"
           }}>
-            <div>
-              <p style={{ fontSize: 11, opacity: 0.85 }}>
-                Generación pendiente
+
+            <div style={{ minWidth: 0 }}>
+              <p style={{
+                fontSize: 12,
+                fontWeight: 700,
+                opacity: 0.9,
+                letterSpacing: 1
+              }}>
+                CRÉDITO DISPONIBLE
               </p>
-              <strong>{formatSC(state.pending)}</strong>
+
+              <h1 style={{
+                fontSize: 32,
+                fontWeight: 900,
+                marginTop: 12,
+                overflowWrap: "anywhere"
+              }}>
+                {formatSC(state.deposit)}
+              </h1>
+
+              <p style={{
+                fontSize: 11,
+                marginTop: 7,
+                opacity: 0.85
+              }}>
+                Silver Coin · SC
+              </p>
             </div>
 
-            <div style={{ textAlign: "right" }}>
-              <p style={{ fontSize: 11, opacity: 0.85 }}>
-                Bonificaciones mensuales
-              </p>
-              <strong>{formatSC(state.bonusMonthly)}</strong>
+            <div style={{
+              width: 83,
+              height: 83,
+              flexShrink: 0,
+              borderRadius: 24,
+              background: "rgba(255,255,255,0.17)",
+              border: "1px solid rgba(255,255,255,0.28)",
+              display: "grid",
+              placeItems: "center",
+              fontSize: 48
+            }}>
+              👛
             </div>
+
           </div>
+
+          <div style={{
+            marginTop: 23,
+            paddingTop: 17,
+            borderTop: "1px solid rgba(255,255,255,0.25)",
+            position: "relative"
+          }}>
+            <Link
+              href="/bank"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 9,
+                width: "100%",
+                padding: 15,
+                borderRadius: 14,
+                background: "#ffffff",
+                color: "#1762d5",
+                textDecoration: "none",
+                fontWeight: 900,
+                fontSize: 14
+              }}
+            >
+              <span style={{ fontSize: 19 }}>＋</span>
+              Agregar crédito
+            </Link>
+          </div>
+
         </div>
 
         <div style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
           marginTop: 30,
-          marginBottom: 14
+          marginBottom: 16
         }}>
-          <h2 style={{ fontSize: 18, fontWeight: 900 }}>
-            Estadísticas
-          </h2>
-          <span style={{
-            color: "#1762d5",
-            fontSize: 11,
-            fontWeight: 800
+          <h2 style={{
+            fontSize: 19,
+            fontWeight: 900
           }}>
-            SIMULACIÓN
-          </span>
+            Accesos rápidos
+          </h2>
+
+          <p style={{
+            color: "#718096",
+            fontSize: 12,
+            marginTop: 5
+          }}>
+            Explora las opciones de tu cuenta
+          </p>
         </div>
 
         <div style={{
           display: "grid",
           gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          gap: 12
+          gap: 14
         }}>
-          {[
-            { label: "Por hora", value: hourlyGeneration },
-            { label: "Por día", value: dailyGeneration },
-            { label: "Por mes", value: monthlyGeneration },
-            { label: "Depósito de prueba", value: state.deposit }
-          ].map((item) => (
-            <div key={item.label} style={cardStyle}>
-              <p style={{ color: "#718096", fontSize: 12 }}>
-                {item.label}
-              </p>
-              <p style={{
-                color: "#1762d5",
-                fontSize: 19,
-                fontWeight: 900,
-                marginTop: 10,
-                overflowWrap: "anywhere"
-              }}>
-                {formatSC(item.value)}
-              </p>
-            </div>
-          ))}
+
+          <Link href="/investments" style={{
+            textDecoration: "none",
+            color: "#172b45",
+            background: "#ffffff",
+            border: "1px solid #e4edfa",
+            borderRadius: 21,
+            padding: 21,
+            minHeight: 125,
+            boxShadow: "0 8px 25px rgba(30, 90, 160, 0.05)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 12
+          }}>
+            <span style={{
+              fontSize: 34,
+              color: "#1762d5"
+            }}>
+              📈
+            </span>
+
+            <strong style={{ fontSize: 14 }}>
+              Inversiones
+            </strong>
+
+            <span style={{
+              color: "#718096",
+              fontSize: 11
+            }}>
+              Explorar proyectos de demostración
+            </span>
+          </Link>
+
+          <Link href="/friends" style={{
+            textDecoration: "none",
+            color: "#172b45",
+            background: "#ffffff",
+            border: "1px solid #e4edfa",
+            borderRadius: 21,
+            padding: 21,
+            minHeight: 125,
+            boxShadow: "0 8px 25px rgba(30, 90, 160, 0.05)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 12
+          }}>
+            <span style={{
+              fontSize: 34,
+              color: "#1762d5"
+            }}>
+              👥
+            </span>
+
+            <strong style={{ fontSize: 14 }}>
+              Amigos
+            </strong>
+
+            <span style={{
+              color: "#718096",
+              fontSize: 11
+            }}>
+              Conoce y comparte invitaciones
+            </span>
+          </Link>
+
+          <Link href="/history" style={{
+            textDecoration: "none",
+            color: "#172b45",
+            background: "#ffffff",
+            border: "1px solid #e4edfa",
+            borderRadius: 21,
+            padding: 21,
+            minHeight: 125,
+            boxShadow: "0 8px 25px rgba(30, 90, 160, 0.05)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 12
+          }}>
+            <span style={{
+              fontSize: 34,
+              color: "#1762d5"
+            }}>
+              ◷
+            </span>
+
+            <strong style={{ fontSize: 14 }}>
+              Historial
+            </strong>
+
+            <span style={{
+              color: "#718096",
+              fontSize: 11
+            }}>
+              Movimientos de demostración
+            </span>
+          </Link>
+
+          <Link href="/profile" style={{
+            textDecoration: "none",
+            color: "#172b45",
+            background: "#ffffff",
+            border: "1px solid #e4edfa",
+            borderRadius: 21,
+            padding: 21,
+            minHeight: 125,
+            boxShadow: "0 8px 25px rgba(30, 90, 160, 0.05)",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 12
+          }}>
+            <span style={{
+              fontSize: 34,
+              color: "#1762d5"
+            }}>
+              ◎
+            </span>
+
+            <strong style={{ fontSize: 14 }}>
+              Perfil
+            </strong>
+
+            <span style={{
+              color: "#718096",
+              fontSize: 11
+            }}>
+              Tu información personal
+            </span>
+          </Link>
+
         </div>
 
-        <section style={{
-          ...cardStyle,
-          marginTop: 22
-        }}>
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10
-          }}>
-            <div>
-              <h2 style={{ fontSize: 17, fontWeight: 900 }}>
-                Transferir generación
-              </h2>
-              <p style={{
-                color: "#718096",
-                fontSize: 12,
-                marginTop: 6
-              }}>
-                Mueve el saldo pendiente al depósito simulado.
-              </p>
-            </div>
-
-            <div style={{ fontSize: 25 }}>↗</div>
-          </div>
-
-          <button
-            onClick={transferPending}
-            style={{
-              width: "100%",
-              marginTop: 18,
-              padding: 15,
-              border: 0,
-              borderRadius: 13,
-              background: "#1762d5",
-              color: "#ffffff",
-              fontWeight: 800,
-              fontSize: 14
-            }}
-          >
-            Transferir saldo de prueba
-          </button>
-
-          {message && (
-            <p style={{
-              color: "#1762d5",
-              fontSize: 12,
-              marginTop: 12,
-              textAlign: "center"
-            }}>
-              {message}
-            </p>
-          )}
-        </section>
-
         <div style={{
-          marginTop: 22,
+          marginTop: 24,
           padding: 15,
           borderRadius: 15,
           background: "#e5f1ff",
@@ -446,11 +575,27 @@ export default function DashboardPage() {
           fontSize: 11,
           lineHeight: 1.7
         }}>
-          <strong>Modo de demostración:</strong> todos los saldos,
-          cálculos y transferencias de SC son simulados y se guardan
-          localmente en este navegador. No representan dinero real,
-          inversiones ni rendimientos garantizados.
+          <strong>Modo de demostración:</strong> los saldos y
+          movimientos SC son simulados. No representan dinero
+          real ni inversiones reales.
         </div>
+
+        <button
+          onClick={logout}
+          style={{
+            width: "100%",
+            marginTop: 20,
+            padding: 14,
+            border: "1px solid #dce8f8",
+            borderRadius: 13,
+            background: "#ffffff",
+            color: "#64748b",
+            fontWeight: 800
+          }}
+        >
+          Cerrar sesión
+        </button>
+
       </section>
 
       <nav style={{
@@ -461,38 +606,35 @@ export default function DashboardPage() {
         zIndex: 10,
         display: "flex",
         justifyContent: "space-around",
-        padding: "13px 5% calc(13px + env(safe-area-inset-bottom))",
+        padding: "13px 3% calc(13px + env(safe-area-inset-bottom))",
         background: "rgba(255,255,255,0.97)",
         borderTop: "1px solid #e1eafa",
         backdropFilter: "blur(12px)"
       }}>
-        <Link href="/tasks" style={navStyle}>
-          <span style={{ fontSize: 21 }}>✓</span>
-          Tareas
-        </Link>
-
-        <Link href="/bank" style={navStyle}>
-          <span style={{ fontSize: 21 }}>▤</span>
-          Banco
-        </Link>
 
         <Link href="/dashboard" style={{
           ...navStyle,
           color: "#1762d5"
         }}>
-          <span style={{ fontSize: 21 }}>⌂</span>
+          <span style={{ fontSize: 22 }}>⌂</span>
           Home
         </Link>
 
-        <Link href="/profile" style={navStyle}>
-          <span style={{ fontSize: 21 }}>◎</span>
-          Perfil
+        <Link href="/investments" style={navStyle}>
+          <span style={{ fontSize: 22 }}>📈</span>
+          Inversiones
         </Link>
 
         <Link href="/friends" style={navStyle}>
-          <span style={{ fontSize: 21 }}>♧</span>
+          <span style={{ fontSize: 22 }}>♧</span>
           Amigos
         </Link>
+
+        <Link href="/profile" style={navStyle}>
+          <span style={{ fontSize: 22 }}>◎</span>
+          Perfil
+        </Link>
+
       </nav>
     </main>
   );
