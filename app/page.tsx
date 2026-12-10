@@ -66,7 +66,7 @@ export default function HomePage() {
         </div>
 
         <div className="cards-container">
-          <Link href="/investments" className="tool-card trading-card">
+          <article className="tool-card trading-card">
             <div className="card-top">
               <span className="card-icon">📊</span>
               <span className="card-number">01</span>
@@ -77,19 +77,16 @@ export default function HomePage() {
 
             <p>
               Explora el funcionamiento de los mercados y
-              practica estrategias en un entorno simulado.
+              conoce conceptos de trading en un entorno educativo.
             </p>
 
             <div className="card-bottom">
-              <span>EXPLORAR HERRAMIENTA</span>
-              <span className="arrow-circle">→</span>
+              <span>CONOCE EL TRADING</span>
+              <span className="arrow-circle">↗</span>
             </div>
-          </Link>
+          </article>
 
-          <Link
-            href="/investments/automatic"
-            className="tool-card automatic-card"
-          >
+          <article className="tool-card automatic-card">
             <div className="card-top">
               <span className="card-icon">⚡</span>
               <span className="card-number">02</span>
@@ -99,15 +96,15 @@ export default function HomePage() {
             <h3>INVERSIONES AUTOMÁTICAS</h3>
 
             <p>
-              Conoce cómo funcionan las simulaciones de
-              crecimiento y consulta resultados ilustrativos.
+              Descubre cómo funcionan las simulaciones
+              automáticas y conoce sus conceptos principales.
             </p>
 
             <div className="card-bottom">
-              <span>EXPLORAR HERRAMIENTA</span>
-              <span className="arrow-circle">→</span>
+              <span>CONOCE ESTA MODALIDAD</span>
+              <span className="arrow-circle">↗</span>
             </div>
-          </Link>
+          </article>
         </div>
       </section>
 
