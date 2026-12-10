@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -75,6 +74,19 @@ export default function FriendsPage() {
       setMessage("No se pudo compartir el enlace.");
     }
   }
+
+  const navStyle = {
+    color: "#64748b",
+    textDecoration: "none",
+    display: "flex",
+    flexDirection: "column" as const,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    fontSize: 11,
+    fontWeight: 700,
+    flex: 1
+  };
 
   if (!ready) {
     return (
@@ -303,6 +315,7 @@ export default function FriendsPage() {
         )}
       </section>
 
+      {/* ================= NAV INFERIOR SG INVEST ================= */}
       <nav style={{
         position: "fixed",
         bottom: 0,
@@ -310,38 +323,142 @@ export default function FriendsPage() {
         right: 0,
         zIndex: 10,
         display: "flex",
+        alignItems: "center",
         justifyContent: "space-around",
-        padding: "13px 5% calc(13px + env(safe-area-inset-bottom))",
+        padding: "13px 2% calc(13px + env(safe-area-inset-bottom))",
         background: "rgba(255,255,255,0.97)",
         borderTop: "1px solid #e1eafa",
-        backdropFilter: "blur(12px)"
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)"
       }}>
-        {[
-          { href: "/tasks", icon: "✓", label: "Tareas" },
-          { href: "/bank", icon: "▤", label: "Banco" },
-          { href: "/dashboard", icon: "⌂", label: "Home" },
-          { href: "/profile", icon: "◎", label: "Perfil" },
-          { href: "/friends", icon: "♧", label: "Amigos" }
-        ].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            style={{
-              color: item.href === "/friends" ? "#1762d5" : "#64748b",
-              textDecoration: "none",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 5,
-              fontSize: 11,
-              fontWeight: 700
-            }}
+
+        {/* 1. Inversiones */}
+        <Link href="/investments" style={navStyle}>
+          <span style={{ fontSize: 22 }}>📈</span>
+          Inversiones
+        </Link>
+
+        {/* 2. Amigos — SECCIÓN ACTIVA */}
+        <Link
+          href="/friends"
+          aria-current="page"
+          style={{
+            ...navStyle,
+            color: "#1762d5",
+            fontWeight: 800
+          }}
+        >
+          <span style={{ fontSize: 22 }}>👥</span>
+          Amigos
+        </Link>
+
+        {/* 3. Home — centrado, icono grande, fondo azul */}
+        <Link
+          href="/dashboard"
+          style={{
+            ...navStyle,
+            color: "#1762d5",
+            fontWeight: 800
+          }}
+        >
+          <span style={{
+            width: 46,
+            height: 46,
+            borderRadius: 16,
+            background: "linear-gradient(135deg, #2563eb, #1749b5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 5px 14px rgba(37,99,235,0.28)"
+          }}>
+            <svg
+              width="27"
+              height="27"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m3 10 9-7 9 7" />
+              <path d="M5 9v12h14V9" />
+              <path d="M9 21v-7h6v7" />
+            </svg>
+          </span>
+          Home
+        </Link>
+
+        {/* 4. Logros — SOLO VISUAL, sin navegación */}
+        <div
+          style={{ ...navStyle, cursor: "default" }}
+          aria-disabled="true"
+          role="presentation"
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 64 64"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            aria-hidden="true"
           >
-            <span style={{ fontSize: 21 }}>{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
+            {/* Lazo / cinta */}
+            <path
+              d="M20 34 13 55 27 49 32 59 37 49 51 55 44 34"
+              fill="#2563EB"
+              stroke="none"
+            />
+            {/* Medalla exterior */}
+            <circle
+              cx="32"
+              cy="25"
+              r="19"
+              fill="#D6A64A"
+              stroke="#F5D78E"
+            />
+            {/* Aro interior */}
+            <circle
+              cx="32"
+              cy="25"
+              r="14"
+              stroke="#F5D78E"
+            />
+            {/* Estrella */}
+            <path
+              d="m32 14 3.3 7 7.7 1-5.5 5.5 1.3 7.5-6.8-3.5-6.8 3.5 1.3-7.5L21 22l7.7-1Z"
+              fill="#F5D78E"
+              stroke="none"
+            />
+          </svg>
+          Logros
+        </div>
+
+        {/* 5. Perfil — SVG profesional */}
+        <Link href="/profile" style={navStyle}>
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+          </svg>
+          Perfil
+        </Link>
+
       </nav>
+      {/* ============== FIN NAV INFERIOR SG INVEST ============== */}
+
     </main>
   );
-}
+    }
