@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
+import SkeletonLoader from "../components/SkeletonLoader";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -79,21 +80,7 @@ export default function ProfilePage() {
   }
 
   if (!ready) {
-    return (
-      <main
-        style={{
-          minHeight: "100vh",
-          display: "grid",
-          placeItems: "center",
-          background: isDark ? "#101722" : "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-          color: isDark ? "#8BB8FF" : "#1762d5",
-          fontWeight: 800,
-          fontFamily: "Arial, Helvetica, sans-serif",
-        }}
-      >
-        CARGANDO PERFIL...
-      </main>
-    );
+    return <SkeletonLoader />;
   }
 
   const cardStyle = {
@@ -121,8 +108,6 @@ export default function ProfilePage() {
       }}
     >
       <div style={{ maxWidth: 700, margin: "0 auto" }}>
-
-        {/* BOTÓN VOLVER AL INICIO */}
         <Link
           href="/dashboard"
           className="back-btn"
@@ -145,7 +130,6 @@ export default function ProfilePage() {
           Volver al inicio
         </Link>
 
-        {/* ENCABEZADO */}
         <header style={{ marginTop: 30, marginBottom: 28 }}>
           <h1
             style={{
@@ -171,7 +155,6 @@ export default function ProfilePage() {
           </p>
         </header>
 
-        {/* TARJETA PRINCIPAL */}
         <div
           style={{
             position: "relative",
@@ -202,7 +185,6 @@ export default function ProfilePage() {
           />
 
           <div style={{ position: "relative", zIndex: 1 }}>
-            {/* FOTO DE PERFIL */}
             <div
               style={{
                 width: 105,
@@ -225,40 +207,21 @@ export default function ProfilePage() {
                 <img
                   src={avatarUrl}
                   alt="Foto de perfil"
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 />
               ) : (
                 username.charAt(0).toUpperCase()
               )}
             </div>
 
-            <h2
-              style={{
-                fontSize: 26,
-                fontWeight: 900,
-                margin: 0,
-                textShadow: "0 3px 8px rgba(0,0,0,0.3)",
-              }}
-            >
+            <h2 style={{ fontSize: 26, fontWeight: 900, margin: 0, textShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>
               {username}
             </h2>
 
-            <p
-              style={{
-                fontSize: 14,
-                color: "#D6E8FF",
-                marginTop: 6,
-                fontWeight: 500,
-              }}
-            >
+            <p style={{ fontSize: 14, color: "#D6E8FF", marginTop: 6, fontWeight: 500 }}>
               Miembro de SG INVEST
             </p>
 
-            {/* BOTÓN EDITAR PERFIL */}
             <Link
               href="/settings"
               className="edit-btn"
@@ -291,7 +254,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* INFORMACIÓN DE LA CUENTA */}
         <div style={cardStyle}>
           <h3
             style={{
@@ -347,7 +309,6 @@ export default function ProfilePage() {
               {userId}
             </p>
 
-            {/* BOTÓN COPIAR ID */}
             <button
               onClick={copyUserId}
               className="copy-btn"
@@ -376,7 +337,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* TARJETA SOLO PARA CERRAR SESIÓN */}
         <div style={cardStyle}>
           <button
             onClick={logout}
@@ -408,7 +368,6 @@ export default function ProfilePage() {
           </button>
         </div>
 
-        {/* PIE DE PÁGINA */}
         <p
           style={{
             textAlign: "center",
@@ -421,7 +380,6 @@ export default function ProfilePage() {
           SG INVEST · Silver Coin (SC)
         </p>
 
-        {/* MENSAJE FLOTANTE (TOAST) */}
         {message && (
           <div
             className="toast-message"
@@ -447,38 +405,32 @@ export default function ProfilePage() {
         )}
       </div>
 
-      {/* ESTILOS PARA HOVER Y ANIMACIONES */}
       <style>{`
         .back-btn { transition: all 0.3s ease; }
         .back-btn:hover {
           transform: translateY(-3px);
           box-shadow: 0 12px 28px rgba(16,91,220,0.6), inset 0 2px 4px rgba(255,255,255,0.5) !important;
         }
-
         .edit-btn { transition: all 0.3s ease; }
         .edit-btn:hover {
           background: rgba(255,255,255,0.25) !important;
           transform: translateY(-2px);
           box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 8px 20px rgba(0,0,0,0.2) !important;
         }
-
         .copy-btn { transition: all 0.2s ease; }
         .copy-btn:hover {
           transform: translateY(-2px);
           filter: brightness(1.05);
         }
-
         .logout-btn:hover {
           filter: brightness(1.1);
           transform: translateY(-2px);
         }
-
         .toast-message {
           animation: slideUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
           transform: translateX(-50%) translateY(20px);
           opacity: 0;
         }
-
         @keyframes slideUp {
           to {
             transform: translateX(-50%) translateY(0);
@@ -488,4 +440,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-                                     }
+}
