@@ -22,8 +22,7 @@ const TRANSFER_TOPIC =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
 const RECIPIENT_TOPIC =
-  "0x" + "0".repeat(24) +
-  RECEIVING_ADDRESS.slice(2).toLowerCase();
+  "0x" + "0".repeat(24) + RECEIVING_ADDRESS.slice(2);
 
 type RpcResponse<T> = {
   result?: T;
@@ -56,7 +55,6 @@ function jsonError(message: string, status: number) {
 
 function isAuthorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
-
   if (!secret) return false;
 
   const provided =
@@ -68,10 +66,7 @@ function isAuthorized(request: NextRequest): boolean {
   const a = Buffer.from(secret);
   const b = Buffer.from(provided);
 
-  return (
-    a.length === b.length &&
-    timingSafeEqual(a, b)
-  );
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 async function rpc<T>(
@@ -81,9 +76,7 @@ async function rpc<T>(
 ): Promise<T> {
   const response = await fetch(rpcUrl, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       jsonrpc: "2.0",
       id: 1,
@@ -118,11 +111,11 @@ function toHexBlock(block: bigint): string {
 }
 
 function formatTokenAmount(value: bigint): string {
-  const divisor = 10n ** BigInt(TOKEN_DECIMALS);
+  const divisor = BigInt(10) ** BigInt(TOKEN_DECIMALS);
   const whole = value / divisor;
   const fraction = value % divisor;
 
-  if (fraction === 0n) {
+  if (fraction === BigInt(0)) {
     return whole.toString();
   }
 
@@ -150,18 +143,13 @@ async function processRequest(request: NextRequest) {
     );
   }
 
-  const supabase = createClient(
-    supabaseUrl,
-    serviceKey,
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    }
-  );
+  const supabase = createClient(supabaseUrl, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
 
-  // 1. Comprobar que estamos conectados a BNB Smart Chain.
   const chainId = await rpc<string>(
     rpcUrl,
     "eth_chainId",
@@ -172,7 +160,6 @@ async function processRequest(request: NextRequest) {
     throw new Error("El RPC no pertenece a BNB Smart Chain");
   }
 
-  // 2. Obtener el último bloque.
   const latestHex = await rpc<string>(
     rpcUrl,
     "eth_blockNumber",
@@ -181,7 +168,6 @@ async function processRequest(request: NextRequest) {
 
   const latestBlock = BigInt(latestHex);
 
-  // 15 confirmaciones: bloque seguro = cabeza - 14.
   if (latestBlock < BigInt(MIN_CONFIRMATIONS - 1)) {
     return NextResponse.json({
       success: true,
@@ -192,7 +178,6 @@ async function processRequest(request: NextRequest) {
   const safeBlock =
     latestBlock - BigInt(MIN_CONFIRMATIONS - 1);
 
-  // 3. Leer el cursor de Supabase.
   const { data: state, error: stateError } =
     await supabase
       .from("sg_chain_scan_state")
@@ -201,9 +186,7 @@ async function processRequest(request: NextRequest) {
       .maybeSingle();
 
   if (stateError) {
-    throw new Error(
-      `Error leyendo cursor: ${stateError.message}`
-    );
+    throw new Error(`Error leyendo cursor: ${stateError.message}`);
   }
 
   if (!state) {
@@ -212,21 +195,24 @@ async function processRequest(request: NextRequest) {
 
   const lastScanned = BigInt(state.last_scanned_block);
 
-  // 4. Primera ejecución: establecer referencia.
-  // Nunca escanear desde el bloque génesis.
-  if (lastScanned === 0n) {
-    const { error } = await supabase
+  if (lastScanned === BigInt(0)) {
+    const { data: initialized, error } = await supabase
       .from("sg_chain_scan_state")
       .update({
         last_scanned_block: safeBlock.toString(),
         updated_at: new Date().toISOString(),
       })
-      .eq("chain_id", CHAIN_ID);
+      .eq("chain_id", CHAIN_ID)
+      .eq("last_scanned_block", "0")
+      .select("last_scanned_block")
+      .maybeSingle();
 
     if (error) {
-      throw new Error(
-        `Error guardando bloque inicial: ${error.message}`
-      );
+      throw new Error(`Error guardando bloque inicial: ${error.message}`);
+    }
+
+    if (!initialized) {
+      throw new Error("Otro proceso inicializó el cursor. Reintenta.");
     }
 
     return NextResponse.json({
@@ -245,14 +231,13 @@ async function processRequest(request: NextRequest) {
     });
   }
 
-  // Evitar rangos inesperadamente grandes.
-  if (safeBlock - lastScanned > 10000n) {
+  if (safeBlock - lastScanned > BigInt(10000)) {
     throw new Error(
       "El monitor está demasiado atrasado. Requiere revisión antes de continuar."
     );
   }
 
-  let currentBlock = lastScanned + 1n;
+  let currentBlock = lastScanned + BigInt(1);
   let processedLogs = 0;
   let creditedLogs = 0;
   let reviewLogs = 0;
@@ -261,7 +246,6 @@ async function processRequest(request: NextRequest) {
 
   const timestampCache = new Map<string, string>();
 
-  // 5. Escanear bloques por grupos.
   while (currentBlock <= safeBlock) {
     const endBlock =
       currentBlock + BigInt(BLOCK_BATCH_SIZE - 1) > safeBlock
@@ -271,21 +255,18 @@ async function processRequest(request: NextRequest) {
     const logs = await rpc<RpcLog[]>(
       rpcUrl,
       "eth_getLogs",
-      [
-        {
-          fromBlock: toHexBlock(currentBlock),
-          toBlock: toHexBlock(endBlock),
-          address: USDT_CONTRACT,
-          topics: [
-            TRANSFER_TOPIC,
-            null,
-            RECIPIENT_TOPIC,
-          ],
-        },
-      ]
+      [{
+        fromBlock: toHexBlock(currentBlock),
+        toBlock: toHexBlock(endBlock),
+        address: USDT_CONTRACT,
+        topics: [
+          TRANSFER_TOPIC,
+          null,
+          RECIPIENT_TOPIC,
+        ],
+      }]
     );
 
-    // 6. Procesar cada transferencia encontrada.
     for (const log of logs) {
       if (log.removed) {
         throw new Error(
@@ -318,65 +299,52 @@ async function processRequest(request: NextRequest) {
         throw new Error("Bloque de evento fuera del rango");
       }
 
-      // Obtener la hora real del bloque.
       const blockKey = blockNumber.toString();
-
       let blockTimestamp = timestampCache.get(blockKey);
 
       if (!blockTimestamp) {
-        const block = await rpc<RpcBlock | null>(
+        const block = await rpc<RpcBlock>(
           rpcUrl,
           "eth_getBlockByNumber",
           [toHexBlock(blockNumber), false]
         );
 
-        if (!block) {
-          throw new Error("No se pudo leer el bloque");
+        const seconds = Number(BigInt(block.timestamp));
+
+        if (!Number.isSafeInteger(seconds)) {
+          throw new Error("Fecha del bloque inválida");
         }
 
-        const seconds = Number(
-          BigInt(block.timestamp)
-        );
-
-        blockTimestamp = new Date(
-          seconds * 1000
-        ).toISOString();
-
-        timestampCache.set(
-          blockKey,
-          blockTimestamp
-        );
+        blockTimestamp = new Date(seconds * 1000).toISOString();
+        timestampCache.set(blockKey, blockTimestamp);
       }
 
       const rawAmount = BigInt(log.data);
 
-      if (rawAmount <= 0n) {
+      if (rawAmount <= BigInt(0)) {
         continue;
       }
 
       const amount = formatTokenAmount(rawAmount);
 
       const confirmations = Number(
-        latestBlock - blockNumber + 1n
+        latestBlock - blockNumber + BigInt(1)
       );
 
-      // 7. Procesar el evento en Supabase.
-      const { data: result, error } =
-        await supabase.rpc(
-          "sg_process_usdt_transfer",
-          {
-            p_transaction_hash:
-              log.transactionHash.toLowerCase(),
-            p_log_index: logIndex.toString(),
-            p_token_contract: USDT_CONTRACT,
-            p_receiving_address: RECEIVING_ADDRESS,
-            p_amount: amount,
-            p_chain_id: CHAIN_ID,
-            p_block_number: blockNumber.toString(),
-            p_block_timestamp: blockTimestamp,
-            p_confirmations: confirmations,
-          }
-        );
+      const { data: result, error } = await supabase.rpc(
+        "sg_process_usdt_transfer",
+        {
+          p_transaction_hash: log.transactionHash.toLowerCase(),
+          p_log_index: logIndex.toString(),
+          p_token_contract: USDT_CONTRACT,
+          p_receiving_address: RECEIVING_ADDRESS,
+          p_amount: amount,
+          p_chain_id: CHAIN_ID,
+          p_block_number: blockNumber.toString(),
+          p_block_timestamp: blockTimestamp,
+          p_confirmations: confirmations,
+        }
+      );
 
       if (error) {
         throw new Error(
@@ -397,26 +365,30 @@ async function processRequest(request: NextRequest) {
       }
     }
 
-    // 8. Avanzar el cursor solamente después de
-    // procesar correctamente todos los eventos del grupo.
-    const { error: updateError } = await supabase
+    const expectedCursor = (currentBlock - BigInt(1)).toString();
+
+    const { data: updated, error: updateError } = await supabase
       .from("sg_chain_scan_state")
       .update({
         last_scanned_block: endBlock.toString(),
         updated_at: new Date().toISOString(),
       })
       .eq("chain_id", CHAIN_ID)
-      .eq("last_scanned_block", currentBlock === 0n
-        ? "0"
-        : (currentBlock - 1n).toString());
+      .eq("last_scanned_block", expectedCursor)
+      .select("last_scanned_block")
+      .maybeSingle();
 
     if (updateError) {
+      throw new Error(`Error actualizando cursor: ${updateError.message}`);
+    }
+
+    if (!updated) {
       throw new Error(
-        `Error actualizando cursor: ${updateError.message}`
+        "El cursor cambió durante el escaneo. Revisa y vuelve a ejecutar."
       );
     }
 
-    currentBlock = endBlock + 1n;
+    currentBlock = endBlock + BigInt(1);
   }
 
   return NextResponse.json({
