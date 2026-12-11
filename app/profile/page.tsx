@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { useTheme } from "../theme-provider";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
 
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -82,8 +85,8 @@ export default function ProfilePage() {
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          background: "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-          color: "#1762d5",
+          background: isDark ? "#101722" : "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+          color: isDark ? "#8BB8FF" : "#1762d5",
           fontWeight: 800,
           fontFamily: "Arial, Helvetica, sans-serif",
         }}
@@ -94,12 +97,14 @@ export default function ProfilePage() {
   }
 
   const cardStyle = {
-    background: "linear-gradient(145deg, #ffffff, #f8fbff)",
-    border: "1px solid rgba(190,215,250,0.75)",
+    background: isDark ? "#192333" : "#ffffff",
+    border: isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)",
     borderRadius: 25,
     padding: 24,
     marginTop: 20,
-    boxShadow: "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(190,215,250,0.3)",
+    boxShadow: isDark 
+      ? "0 12px 25px rgba(0,0,0,0.18)" 
+      : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
   } as const;
 
   return (
@@ -107,9 +112,10 @@ export default function ProfilePage() {
       style={{
         minHeight: "100vh",
         padding: "25px 18px 40px",
-        background:
-          "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-        color: "#102d5c",
+        background: isDark
+          ? "radial-gradient(ellipse at 80% 0%, rgba(35,95,180,0.16), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(60,100,180,0.10), transparent 40%), linear-gradient(145deg, #101722, #151F2D 48%, #101722)"
+          : "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+        color: isDark ? "#E8EEF8" : "#102d5c",
         fontFamily: "Arial, Helvetica, sans-serif",
         overflow: "hidden",
       }}
@@ -146,7 +152,7 @@ export default function ProfilePage() {
               fontSize: 32,
               fontWeight: 900,
               margin: 0,
-              color: "#092b68",
+              color: isDark ? "#E8EEF8" : "#092b68",
               letterSpacing: -1,
             }}
           >
@@ -154,7 +160,7 @@ export default function ProfilePage() {
           </h1>
           <p
             style={{
-              color: "#526d94",
+              color: isDark ? "#A9B8CC" : "#526d94",
               lineHeight: 1.5,
               fontSize: 14,
               margin: "6px 0 0",
@@ -175,8 +181,10 @@ export default function ProfilePage() {
             color: "#ffffff",
             textAlign: "center",
             background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)",
-            border: "2px solid rgba(105,205,255,0.7)",
-            boxShadow: "0 17px 35px rgba(12,76,174,0.35), inset 0 2px 4px rgba(255,255,255,0.35)",
+            border: isDark ? "2px solid #34445B" : "2px solid rgba(105,205,255,0.7)",
+            boxShadow: isDark 
+              ? "0 17px 35px rgba(0,0,0,0.3)" 
+              : "0 17px 35px rgba(12,76,174,0.35), inset 0 2px 4px rgba(255,255,255,0.35)",
           }}
         >
           <div
@@ -208,11 +216,12 @@ export default function ProfilePage() {
                 fontWeight: 900,
                 margin: "0 auto 18px",
                 boxShadow: "0 10px 25px rgba(0,0,0,0.2), inset 0 -2px 6px rgba(0,0,0,0.05)",
-                border: "3px solid #FFFFFF",
+                border: isDark ? "3px solid #34445B" : "3px solid #FFFFFF",
                 overflow: "hidden",
               }}
             >
               {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarUrl}
                   alt="Foto de perfil"
@@ -249,7 +258,7 @@ export default function ProfilePage() {
               Miembro de SG INVEST
             </p>
 
-            {/* BOTÓN EDITAR PERFIL CON ICONO */}
+            {/* BOTÓN EDITAR PERFIL */}
             <Link
               href="/settings"
               className="edit-btn"
@@ -263,7 +272,7 @@ export default function ProfilePage() {
                 padding: "12px 22px",
                 borderRadius: 30,
                 background: "rgba(255,255,255,0.15)",
-                border: "1px solid rgba(255,255,255,0.5)",
+                border: isDark ? "1px solid rgba(255,255,255,0.3)" : "1px solid rgba(255,255,255,0.5)",
                 color: "#ffffff",
                 fontSize: 13,
                 fontWeight: 900,
@@ -288,14 +297,14 @@ export default function ProfilePage() {
             style={{
               fontSize: 18,
               fontWeight: 900,
-              color: "#092b68",
+              color: isDark ? "#E8EEF8" : "#092b68",
               margin: "0 0 20px 0",
               display: "flex",
               alignItems: "center",
               gap: 8
             }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#168aff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="16" x2="12" y2="12"></line>
               <line x1="12" y1="8" x2="12.01" y2="8"></line>
@@ -303,42 +312,42 @@ export default function ProfilePage() {
             Información de la cuenta
           </h3>
 
-          <div style={{ marginBottom: 18, borderBottom: "1px solid #E0EDFF", paddingBottom: 12 }}>
-            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
+          <div style={{ marginBottom: 18, borderBottom: isDark ? "1px solid #303D50" : "1px solid #E0EDFF", paddingBottom: 12 }}>
+            <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Nombre de usuario
             </p>
-            <p style={{ fontWeight: 900, fontSize: 15, color: "#102d5c", margin: "4px 0 0" }}>
+            <p style={{ fontWeight: 900, fontSize: 15, color: isDark ? "#E8EEF8" : "#102d5c", margin: "4px 0 0" }}>
               {username}
             </p>
           </div>
 
-          <div style={{ marginBottom: 18, borderBottom: "1px solid #E0EDFF", paddingBottom: 12 }}>
-            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
+          <div style={{ marginBottom: 18, borderBottom: isDark ? "1px solid #303D50" : "1px solid #E0EDFF", paddingBottom: 12 }}>
+            <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Correo electrónico
             </p>
-            <p style={{ fontWeight: 900, fontSize: 15, color: "#102d5c", margin: "4px 0 0", overflowWrap: "anywhere" }}>
+            <p style={{ fontWeight: 900, fontSize: 15, color: isDark ? "#E8EEF8" : "#102d5c", margin: "4px 0 0", overflowWrap: "anywhere" }}>
               {email}
             </p>
           </div>
 
-          <div style={{ marginBottom: 18, borderBottom: "1px solid #E0EDFF", paddingBottom: 12 }}>
-            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
+          <div style={{ marginBottom: 18, borderBottom: isDark ? "1px solid #303D50" : "1px solid #E0EDFF", paddingBottom: 12 }}>
+            <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Fecha de registro
             </p>
-            <p style={{ fontWeight: 900, fontSize: 15, color: "#102d5c", margin: "4px 0 0" }}>
+            <p style={{ fontWeight: 900, fontSize: 15, color: isDark ? "#E8EEF8" : "#102d5c", margin: "4px 0 0" }}>
               {createdAt}
             </p>
           </div>
 
           <div>
-            <p style={{ color: "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
+            <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 12, fontWeight: 600, margin: 0 }}>
               Identificador de usuario
             </p>
-            <p style={{ fontSize: 13, fontWeight: 800, color: "#102d5c", margin: "6px 0 0", overflowWrap: "anywhere" }}>
+            <p style={{ fontSize: 13, fontWeight: 800, color: isDark ? "#E8EEF8" : "#102d5c", margin: "6px 0 0", overflowWrap: "anywhere" }}>
               {userId}
             </p>
 
-            {/* BOTÓN COPIAR ID CON ICONO */}
+            {/* BOTÓN COPIAR ID */}
             <button
               onClick={copyUserId}
               className="copy-btn"
@@ -347,15 +356,15 @@ export default function ProfilePage() {
                 alignItems: "center",
                 gap: 8,
                 marginTop: 14,
-                border: "2px solid #9AC2FF",
-                background: "linear-gradient(180deg, #FFFFFF, #EAF3FF)",
-                color: "#0751d8",
+                border: isDark ? "2px solid #39485E" : "2px solid #9AC2FF",
+                background: isDark ? "linear-gradient(180deg, #202D40, #172233)" : "linear-gradient(180deg, #FFFFFF, #EAF3FF)",
+                color: isDark ? "#8BB8FF" : "#0751d8",
                 borderRadius: 14,
                 padding: "11px 18px",
                 fontSize: 13,
                 fontWeight: 900,
                 cursor: "pointer",
-                boxShadow: "0 4px 10px rgba(16,91,220,0.1), inset 0 2px 3px #FFFFFF",
+                boxShadow: isDark ? "none" : "0 4px 10px rgba(16,91,220,0.1), inset 0 2px 3px #FFFFFF",
               }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -379,14 +388,14 @@ export default function ProfilePage() {
               gap: 8,
               width: "100%",
               padding: 16,
-              border: "1px solid #F4D6DA",
+              border: isDark ? "1px solid #4A2B33" : "1px solid #F4D6DA",
               borderRadius: 16,
-              background: "#FFF5F5",
-              color: "#C33C4B",
+              background: isDark ? "#2A1B1F" : "#FFF5F5",
+              color: isDark ? "#FF8F9A" : "#C33C4B",
               fontWeight: 900,
               fontSize: 14,
               cursor: "pointer",
-              boxShadow: "0 4px 12px rgba(195,60,75,0.08)",
+              boxShadow: isDark ? "none" : "0 4px 12px rgba(195,60,75,0.08)",
               transition: "all 0.2s ease"
             }}
           >
@@ -403,7 +412,7 @@ export default function ProfilePage() {
         <p
           style={{
             textAlign: "center",
-            color: "#94a3b8",
+            color: isDark ? "#8291A8" : "#94a3b8",
             fontSize: 12,
             marginTop: 30,
             fontWeight: 600,
@@ -412,7 +421,7 @@ export default function ProfilePage() {
           SG INVEST · Silver Coin (SC)
         </p>
 
-        {/* MENSAJE FLOTANTE (TOAST) CON ANIMACIÓN */}
+        {/* MENSAJE FLOTANTE (TOAST) */}
         {message && (
           <div
             className="toast-message"
@@ -420,7 +429,7 @@ export default function ProfilePage() {
               position: "fixed",
               bottom: 30,
               left: "50%",
-              background: "#092b68",
+              background: isDark ? "#0751d8" : "#092b68",
               color: "#ffffff",
               padding: "14px 24px",
               borderRadius: 30,
@@ -438,38 +447,30 @@ export default function ProfilePage() {
         )}
       </div>
 
-      {/* ESTILOS PARA HOVER Y ANIMACIONES (MAGIA EXTRA) */}
+      {/* ESTILOS PARA HOVER Y ANIMACIONES */}
       <style>{`
-        .back-btn {
-          transition: all 0.3s ease;
-        }
+        .back-btn { transition: all 0.3s ease; }
         .back-btn:hover {
           transform: translateY(-3px);
           box-shadow: 0 12px 28px rgba(16,91,220,0.6), inset 0 2px 4px rgba(255,255,255,0.5) !important;
         }
 
-        .edit-btn {
-          transition: all 0.3s ease;
-        }
+        .edit-btn { transition: all 0.3s ease; }
         .edit-btn:hover {
           background: rgba(255,255,255,0.25) !important;
           transform: translateY(-2px);
           box-shadow: inset 0 2px 5px rgba(255,255,255,0.3), 0 8px 20px rgba(0,0,0,0.2) !important;
         }
 
-        .copy-btn {
-          transition: all 0.2s ease;
-        }
+        .copy-btn { transition: all 0.2s ease; }
         .copy-btn:hover {
           transform: translateY(-2px);
-          background: #EAF3FF !important;
-          box-shadow: 0 8px 18px rgba(16,91,220,0.2), inset 0 2px 3px #FFFFFF !important;
+          filter: brightness(1.05);
         }
 
         .logout-btn:hover {
-          background: #FFEBEB !important;
+          filter: brightness(1.1);
           transform: translateY(-2px);
-          box-shadow: 0 6px 18px rgba(195,60,75,0.15) !important;
         }
 
         .toast-message {
@@ -487,4 +488,4 @@ export default function ProfilePage() {
       `}</style>
     </main>
   );
-    }
+                                     }
