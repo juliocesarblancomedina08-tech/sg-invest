@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
+import SkeletonLoader from "../components/SkeletonLoader";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -70,17 +71,10 @@ export default function SettingsPage() {
     setTimeout(() => setMessage(""), 3500);
   }
 
-  // COMPRIMIR IMAGEN ANTES DE SUBIRLA
   async function compressImage(file: File): Promise<Blob> {
     const image = await createImageBitmap(file);
-
     const maxSize = 400;
-    const scale = Math.min(
-      maxSize / image.width,
-      maxSize / image.height,
-      1
-    );
-
+    const scale = Math.min(maxSize / image.width, maxSize / image.height, 1);
     const width = Math.round(image.width * scale);
     const height = Math.round(image.height * scale);
 
@@ -89,7 +83,6 @@ export default function SettingsPage() {
     canvas.height = height;
 
     const context = canvas.getContext("2d");
-
     if (!context) {
       image.close();
       throw new Error("No se pudo procesar la imagen.");
@@ -112,10 +105,8 @@ export default function SettingsPage() {
     return blob;
   }
 
-  // CAMBIAR FOTO DE PERFIL
   async function changePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-
     if (!file) return;
 
     setError("");
@@ -153,7 +144,6 @@ export default function SettingsPage() {
         .getPublicUrl(filePath);
 
       const newAvatarUrl = publicData.publicUrl;
-
       const { data: userData, error: userError } = await supabase.auth.getUser();
 
       if (userError || !userData.user) {
@@ -179,7 +169,6 @@ export default function SettingsPage() {
     }
   }
 
-  // CAMBIAR NOMBRE
   async function updateUsername(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -193,7 +182,6 @@ export default function SettingsPage() {
     }
 
     setSavingName(true);
-
     const { data: userData, error: userError } = await supabase.auth.getUser();
 
     if (userError || !userData.user) {
@@ -220,7 +208,6 @@ export default function SettingsPage() {
     showMessage("Nombre actualizado correctamente.");
   }
 
-  // CAMBIAR CONTRASEÑA
   async function updatePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -281,11 +268,7 @@ export default function SettingsPage() {
   }
 
   if (loading) {
-    return (
-      <main style={styles(isDark).center}>
-        <div style={{ color: isDark ? "#8BB8FF" : "#1762d5", fontWeight: 800, fontSize: 18 }}>Cargando perfil...</div>
-      </main>
-    );
+    return <SkeletonLoader />;
   }
 
   const s = styles(isDark);
@@ -308,7 +291,6 @@ export default function SettingsPage() {
         {message && <div style={s.success}>{message}</div>}
         {error && <div style={s.error}>{error}</div>}
 
-        {/* FOTO DE PERFIL */}
         <section style={s.card}>
           <h2 style={s.cardTitle}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -322,42 +304,24 @@ export default function SettingsPage() {
             <div style={s.avatar}>
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarUrl}
-                  alt="Foto de perfil"
-                  style={s.avatarImage}
-                />
+                <img src={avatarUrl} alt="Foto de perfil" style={s.avatarImage} />
               ) : (
                 username.charAt(0).toUpperCase()
               )}
             </div>
 
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              onChange={changePhoto}
-              style={{ display: "none" }}
-            />
+            <input ref={fileInput} type="file" accept="image/*" onChange={changePhoto} style={{ display: "none" }} />
 
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              disabled={uploadingPhoto}
-              style={s.photoButton}
-              className="sg-hover-btn"
-            >
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={uploadingPhoto} style={s.photoButton} className="sg-hover-btn">
               {uploadingPhoto ? "Subiendo foto..." : "Cambiar foto"}
             </button>
 
             <p style={s.helper}>
-              JPG, PNG o cualquier imagen compatible. Máximo 5 MB antes
-              de la compresión automática.
+              JPG, PNG o cualquier imagen compatible. Máximo 5 MB antes de la compresión automática.
             </p>
           </div>
         </section>
 
-        {/* NOMBRE DE USUARIO */}
         <section style={s.card}>
           <h2 style={s.cardTitle}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -384,7 +348,6 @@ export default function SettingsPage() {
           </form>
         </section>
 
-        {/* SEGURIDAD */}
         <section style={s.card}>
           <h2 style={s.cardTitle}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -398,8 +361,7 @@ export default function SettingsPage() {
             <>
               <p style={s.securityText}>
                 Puedes actualizar tu contraseña cuando lo necesites.
-                Para confirmar el cambio tendrás que introducir tu
-                contraseña actual.
+                Para confirmar el cambio tendrás que introducir tu contraseña actual.
               </p>
               <button
                 type="button"
@@ -498,7 +460,6 @@ export default function SettingsPage() {
   );
 }
 
-// FUNCIÓN DE ESTILOS DINÁMICOS
 const styles = (isDark: boolean): Record<string, CSSProperties> => ({
   page: {
     minHeight: "100vh",
