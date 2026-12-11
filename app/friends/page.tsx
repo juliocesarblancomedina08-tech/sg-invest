@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
+import SkeletonLoader from "../components/SkeletonLoader";
 
 export default function FriendsPage() {
   const router = useRouter();
@@ -79,19 +80,7 @@ export default function FriendsPage() {
   }
 
   if (!ready) {
-    return (
-      <main style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: isDark ? "#101722" : "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-        color: isDark ? "#8BB8FF" : "#1762d5",
-        fontWeight: 800,
-        fontFamily: "Arial, Helvetica, sans-serif"
-      }}>
-        CARGANDO AMIGOS...
-      </main>
-    );
+    return <SkeletonLoader />;
   }
 
   return (
@@ -107,7 +96,6 @@ export default function FriendsPage() {
     }}>
       <div style={{ maxWidth: 650, margin: "0 auto" }}>
         
-        {/* BOTÓN VOLVER AL INICIO */}
         <Link
           href="/dashboard"
           style={{
@@ -129,7 +117,6 @@ export default function FriendsPage() {
           Volver al inicio
         </Link>
 
-        {/* ENCABEZADO */}
         <header style={{ marginTop: 30, marginBottom: 28 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <div
@@ -163,7 +150,6 @@ export default function FriendsPage() {
           </div>
         </header>
 
-        {/* TARJETA PRINCIPAL (INVITA A TU COMUNIDAD) */}
         <div style={{
           position: "relative",
           borderRadius: 27,
@@ -198,7 +184,6 @@ export default function FriendsPage() {
                   <stop offset="100%" stopColor="#00E5FF" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              
               <circle cx="100" cy="110" r="60" fill="#00BFFF" opacity="0.2" filter="blur(15px)"/>
               <path d="M50 100 L100 130 L150 100 L100 70 Z" fill="#0751d8" />
               <path d="M50 100 L100 130 L100 170 L50 140 Z" fill="url(#boxBody)" />
@@ -223,7 +208,6 @@ export default function FriendsPage() {
           </div>
         </div>
 
-        {/* TARJETA DEL CÓDIGO */}
         <div style={{
           background: isDark ? "#192333" : "#ffffff",
           border: isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)",
@@ -311,7 +295,6 @@ export default function FriendsPage() {
           </div>
         </div>
 
-        {/* TARJETA MI COMUNIDAD */}
         <div style={{
           background: isDark ? "#192333" : "#ffffff",
           border: isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)",
@@ -349,7 +332,6 @@ export default function FriendsPage() {
           </div>
         </div>
 
-        {/* AVISO INFORMATIVO */}
         <div style={{
           display: "flex",
           alignItems: "flex-start",
@@ -395,4 +377,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-    }
+}
