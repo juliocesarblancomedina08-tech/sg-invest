@@ -4,9 +4,13 @@ import { useEffect, useRef, useState, CSSProperties, ChangeEvent, FormEvent } fr
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { useTheme } from "../theme-provider";
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [userId, setUserId] = useState("");
@@ -109,9 +113,7 @@ export default function SettingsPage() {
   }
 
   // CAMBIAR FOTO DE PERFIL
-  async function changePhoto(
-    event: ChangeEvent<HTMLInputElement>
-  ) {
+  async function changePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
 
     if (!file) return;
@@ -135,7 +137,6 @@ export default function SettingsPage() {
 
     try {
       const compressed = await compressImage(file);
-
       const filePath = `${userId}/${Date.now()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
@@ -145,9 +146,7 @@ export default function SettingsPage() {
           upsert: false,
         });
 
-      if (uploadError) {
-        throw uploadError;
-      }
+      if (uploadError) throw uploadError;
 
       const { data: publicData } = supabase.storage
         .from("avatars")
@@ -155,8 +154,7 @@ export default function SettingsPage() {
 
       const newAvatarUrl = publicData.publicUrl;
 
-      const { data: userData, error: userError } =
-        await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
 
       if (userError || !userData.user) {
         throw new Error("No se pudo verificar tu cuenta.");
@@ -169,18 +167,12 @@ export default function SettingsPage() {
         },
       });
 
-      if (updateError) {
-        throw updateError;
-      }
+      if (updateError) throw updateError;
 
       setAvatarUrl(newAvatarUrl);
       showMessage("Foto de perfil actualizada correctamente.");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo actualizar la foto."
-      );
+      setError(err instanceof Error ? err.message : "No se pudo actualizar la foto.");
     } finally {
       setUploadingPhoto(false);
       event.target.value = "";
@@ -202,8 +194,7 @@ export default function SettingsPage() {
 
     setSavingName(true);
 
-    const { data: userData, error: userError } =
-      await supabase.auth.getUser();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
 
     if (userError || !userData.user) {
       setSavingName(false);
@@ -258,19 +249,16 @@ export default function SettingsPage() {
     setSavingPassword(true);
 
     try {
-      // Verificar la contraseña actual
-      const { error: loginError } =
-        await supabase.auth.signInWithPassword({
-          email,
-          password: currentPassword,
-        });
+      const { error: loginError } = await supabase.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
 
       if (loginError) {
         setError("La contraseña actual es incorrecta.");
         return;
       }
 
-      // Guardar la nueva contraseña
       const { error: updateError } = await supabase.auth.updateUser({
         password: newPassword,
       });
@@ -284,7 +272,6 @@ export default function SettingsPage() {
       setNewPassword("");
       setConfirmPassword("");
       setShowPasswordForm(false);
-
       showMessage("Contraseña actualizada correctamente.");
     } catch {
       setError("No se pudo cambiar la contraseña.");
@@ -295,47 +282,50 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <main style={styles.center}>
-        <div style={{ color: "#1762d5", fontWeight: 800, fontSize: 18 }}>Cargando perfil...</div>
+      <main style={styles(isDark).center}>
+        <div style={{ color: isDark ? "#8BB8FF" : "#1762d5", fontWeight: 800, fontSize: 18 }}>Cargando perfil...</div>
       </main>
     );
   }
 
+  const s = styles(isDark);
+
   return (
-    <main style={styles.page}>
-      <div style={styles.wrapper}>
-        <header style={styles.header}>
-          <Link href="/profile" style={styles.back}>
+    <main style={s.page}>
+      <div style={s.wrapper}>
+        <header style={s.header}>
+          <Link href="/profile" style={s.back} className="sg-hover-btn">
             <span style={{ fontSize: 22, marginBottom: 2 }}>←</span>
             Volver al perfil
           </Link>
 
-          <h1 style={styles.title}>Editar perfil</h1>
-          <p style={styles.subtitle}>
+          <h1 style={s.title}>Editar perfil</h1>
+          <p style={s.subtitle}>
             Personaliza tu cuenta de SG INVEST.
           </p>
         </header>
 
-        {message && <div style={styles.success}>{message}</div>}
-        {error && <div style={styles.error}>{error}</div>}
+        {message && <div style={s.success}>{message}</div>}
+        {error && <div style={s.error}>{error}</div>}
 
         {/* FOTO DE PERFIL */}
-        <section style={styles.card}>
-          <h2 style={styles.cardTitle}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#168aff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <section style={s.card}>
+          <h2 style={s.cardTitle}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
               <circle cx="12" cy="13" r="4"></circle>
             </svg>
             Foto de perfil
           </h2>
 
-          <div style={styles.avatarContainer}>
-            <div style={styles.avatar}>
+          <div style={s.avatarContainer}>
+            <div style={s.avatar}>
               {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={avatarUrl}
                   alt="Foto de perfil"
-                  style={styles.avatarImage}
+                  style={s.avatarImage}
                 />
               ) : (
                 username.charAt(0).toUpperCase()
@@ -354,13 +344,13 @@ export default function SettingsPage() {
               type="button"
               onClick={() => fileInput.current?.click()}
               disabled={uploadingPhoto}
-              style={styles.photoButton}
+              style={s.photoButton}
               className="sg-hover-btn"
             >
               {uploadingPhoto ? "Subiendo foto..." : "Cambiar foto"}
             </button>
 
-            <p style={styles.helper}>
+            <p style={s.helper}>
               JPG, PNG o cualquier imagen compatible. Máximo 5 MB antes
               de la compresión automática.
             </p>
@@ -368,9 +358,9 @@ export default function SettingsPage() {
         </section>
 
         {/* NOMBRE DE USUARIO */}
-        <section style={styles.card}>
-          <h2 style={styles.cardTitle}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#168aff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <section style={s.card}>
+          <h2 style={s.cardTitle}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
               <circle cx="12" cy="7" r="4"></circle>
             </svg>
@@ -378,33 +368,26 @@ export default function SettingsPage() {
           </h2>
 
           <form onSubmit={updateUsername}>
-            <label style={styles.label}>Nombre de usuario</label>
-
+            <label style={s.label}>Nombre de usuario</label>
             <input
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               placeholder="Tu nombre de usuario"
-              style={styles.input}
+              style={s.input}
               maxLength={30}
               minLength={3}
               required
             />
-
-            <button
-              type="submit"
-              disabled={savingName}
-              style={styles.button}
-              className="sg-hover-btn"
-            >
+            <button type="submit" disabled={savingName} style={s.button} className="sg-hover-btn">
               {savingName ? "Guardando..." : "Guardar nombre"}
             </button>
           </form>
         </section>
 
         {/* SEGURIDAD */}
-        <section style={styles.card}>
-          <h2 style={styles.cardTitle}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#168aff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <section style={s.card}>
+          <h2 style={s.cardTitle}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
@@ -413,12 +396,11 @@ export default function SettingsPage() {
 
           {!showPasswordForm ? (
             <>
-              <p style={styles.securityText}>
+              <p style={s.securityText}>
                 Puedes actualizar tu contraseña cuando lo necesites.
                 Para confirmar el cambio tendrás que introducir tu
                 contraseña actual.
               </p>
-
               <button
                 type="button"
                 onClick={() => {
@@ -426,7 +408,7 @@ export default function SettingsPage() {
                   setMessage("");
                   setShowPasswordForm(true);
                 }}
-                style={styles.button}
+                style={s.button}
                 className="sg-hover-btn"
               >
                 Cambiar contraseña
@@ -434,54 +416,42 @@ export default function SettingsPage() {
             </>
           ) : (
             <form onSubmit={updatePassword}>
-              <label style={styles.label}>Contraseña actual</label>
-
+              <label style={s.label}>Contraseña actual</label>
               <input
                 type="password"
                 value={currentPassword}
-                onChange={(event) =>
-                  setCurrentPassword(event.target.value)
-                }
+                onChange={(event) => setCurrentPassword(event.target.value)}
                 placeholder="Introduce tu contraseña actual"
-                style={styles.input}
+                style={s.input}
                 autoComplete="current-password"
                 required
               />
 
-              <label style={styles.label}>Nueva contraseña</label>
-
+              <label style={s.label}>Nueva contraseña</label>
               <input
                 type="password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 placeholder="Mínimo 8 caracteres"
-                style={styles.input}
+                style={s.input}
                 minLength={8}
                 autoComplete="new-password"
                 required
               />
 
-              <label style={styles.label}>Confirmar nueva contraseña</label>
-
+              <label style={s.label}>Confirmar nueva contraseña</label>
               <input
                 type="password"
                 value={confirmPassword}
-                onChange={(event) =>
-                  setConfirmPassword(event.target.value)
-                }
+                onChange={(event) => setConfirmPassword(event.target.value)}
                 placeholder="Repite la nueva contraseña"
-                style={styles.input}
+                style={s.input}
                 minLength={8}
                 autoComplete="new-password"
                 required
               />
 
-              <button
-                type="submit"
-                disabled={savingPassword}
-                style={styles.button}
-                className="sg-hover-btn"
-              >
+              <button type="submit" disabled={savingPassword} style={s.button} className="sg-hover-btn">
                 {savingPassword ? "Actualizando..." : "Guardar contraseña"}
               </button>
 
@@ -494,7 +464,7 @@ export default function SettingsPage() {
                   setConfirmPassword("");
                   setError("");
                 }}
-                style={styles.cancelButton}
+                style={s.cancelButton}
                 className="sg-hover-cancel"
               >
                 Cancelar
@@ -503,40 +473,40 @@ export default function SettingsPage() {
           )}
         </section>
 
-        <footer style={styles.footer}>
+        <footer style={s.footer}>
           SG INVEST · Silver Coin (SC)
         </footer>
       </div>
 
       <style jsx>{`
-        .sg-hover-btn {
-          transition: all 0.3s ease;
-        }
+        .sg-hover-btn { transition: all 0.3s ease; }
         .sg-hover-btn:hover:not(:disabled) {
           transform: translateY(-2px);
           box-shadow: 0 10px 25px rgba(23,98,213,0.35), inset 0 1px 0 rgba(255,255,255,0.4) !important;
           filter: brightness(1.05);
         }
         .sg-hover-cancel:hover {
-          background: #EAF3FF !important;
-          color: #1762d5 !important;
+          filter: brightness(1.2);
         }
         input:focus {
-          border-color: #168aff !important;
-          box-shadow: 0 0 0 3px rgba(22,138,255,0.15) !important;
-          background: #ffffff !important;
+          border-color: ${isDark ? "#5795f5" : "#168aff"} !important;
+          box-shadow: 0 0 0 3px ${isDark ? "rgba(87,149,245,0.2)" : "rgba(22,138,255,0.15)"} !important;
+          background: ${isDark ? "#1A2538" : "#ffffff"} !important;
         }
       `}</style>
     </main>
   );
 }
 
-const styles: Record<string, CSSProperties> = {
+// FUNCIÓN DE ESTILOS DINÁMICOS
+const styles = (isDark: boolean): Record<string, CSSProperties> => ({
   page: {
     minHeight: "100vh",
     padding: "25px 18px 40px",
-    background: "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
-    color: "#102d5c",
+    background: isDark
+      ? "radial-gradient(ellipse at 80% 0%, rgba(35,95,180,0.16), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(60,100,180,0.10), transparent 40%), linear-gradient(145deg, #101722, #151F2D 48%, #101722)"
+      : "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+    color: isDark ? "#E8EEF8" : "#102d5c",
     fontFamily: "Arial, Helvetica, sans-serif",
     overflow: "hidden",
   },
@@ -545,7 +515,7 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    background: "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+    background: isDark ? "#101722" : "linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
   },
   wrapper: {
     width: "100%",
@@ -572,28 +542,28 @@ const styles: Record<string, CSSProperties> = {
     marginBottom: 28,
   },
   title: {
-    color: "#092b68",
+    color: isDark ? "#E8EEF8" : "#092b68",
     fontSize: 32,
     fontWeight: 900,
     margin: 0,
     letterSpacing: -1,
   },
   subtitle: {
-    color: "#526d94",
+    color: isDark ? "#A9B8CC" : "#526d94",
     marginTop: 6,
     fontSize: 14,
     fontWeight: 500,
   },
   card: {
-    background: "#ffffff",
-    border: "1px solid rgba(190,215,250,0.75)",
+    background: isDark ? "#192333" : "#ffffff",
+    border: isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)",
     borderRadius: 25,
     padding: 24,
     marginBottom: 20,
-    boxShadow: "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
+    boxShadow: isDark ? "0 12px 25px rgba(0,0,0,0.18)" : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
   },
   cardTitle: {
-    color: "#092b68",
+    color: isDark ? "#E8EEF8" : "#092b68",
     fontSize: 18,
     fontWeight: 900,
     marginTop: 0,
@@ -619,8 +589,8 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 52,
     fontWeight: 900,
     overflow: "hidden",
-    border: "4px solid #ffffff",
-    boxShadow: "0 10px 25px rgba(16,91,220,0.3), inset 0 -2px 6px rgba(0,0,0,0.1)",
+    border: isDark ? "4px solid #34445B" : "4px solid #ffffff",
+    boxShadow: isDark ? "0 10px 25px rgba(0,0,0,0.2)" : "0 10px 25px rgba(16,91,220,0.3), inset 0 -2px 6px rgba(0,0,0,0.1)",
   },
   avatarImage: {
     width: "100%",
@@ -630,17 +600,17 @@ const styles: Record<string, CSSProperties> = {
   photoButton: {
     marginTop: 16,
     padding: "12px 24px",
-    border: "2px solid #9AC2FF",
+    border: isDark ? "2px solid #39485E" : "2px solid #9AC2FF",
     borderRadius: 30,
-    background: "linear-gradient(180deg, #FFFFFF, #EAF3FF)",
-    color: "#0751d8",
+    background: isDark ? "linear-gradient(180deg, #202D40, #172233)" : "linear-gradient(180deg, #FFFFFF, #EAF3FF)",
+    color: isDark ? "#8BB8FF" : "#0751d8",
     fontSize: 14,
     fontWeight: 900,
     cursor: "pointer",
-    boxShadow: "0 4px 10px rgba(16,91,220,0.1), inset 0 2px 3px #FFFFFF",
+    boxShadow: isDark ? "none" : "0 4px 10px rgba(16,91,220,0.1), inset 0 2px 3px #FFFFFF",
   },
   helper: {
-    color: "#64748b",
+    color: isDark ? "#8291A8" : "#64748b",
     fontSize: 12,
     lineHeight: 1.5,
     maxWidth: 290,
@@ -649,7 +619,7 @@ const styles: Record<string, CSSProperties> = {
   },
   label: {
     display: "block",
-    color: "#475569",
+    color: isDark ? "#A9B8CC" : "#475569",
     fontSize: 13,
     fontWeight: 700,
     marginBottom: 8,
@@ -659,10 +629,10 @@ const styles: Record<string, CSSProperties> = {
     width: "100%",
     boxSizing: "border-box",
     padding: "15px",
-    border: "1px solid #CBD5E1",
+    border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1",
     borderRadius: 14,
-    background: "#F8FAFC",
-    color: "#102d5c",
+    background: isDark ? "#111B29" : "#F8FAFC",
+    color: isDark ? "#E8EEF8" : "#102d5c",
     outline: "none",
     fontSize: 15,
     marginBottom: 8,
@@ -684,10 +654,10 @@ const styles: Record<string, CSSProperties> = {
   cancelButton: {
     width: "100%",
     padding: 15,
-    border: "2px solid #E2E8F0",
+    border: isDark ? "2px solid #303D50" : "2px solid #E2E8F0",
     borderRadius: 14,
     background: "transparent",
-    color: "#64748b",
+    color: isDark ? "#A9B8CC" : "#64748b",
     fontWeight: 800,
     fontSize: 14,
     marginTop: 12,
@@ -695,16 +665,16 @@ const styles: Record<string, CSSProperties> = {
     transition: "all 0.2s ease",
   },
   securityText: {
-    color: "#64748b",
+    color: isDark ? "#A9B8CC" : "#64748b",
     fontSize: 13,
     lineHeight: 1.6,
     margin: 0,
     fontWeight: 500,
   },
   success: {
-    background: "#ECFDF5",
-    color: "#059669",
-    border: "1px solid #A7F3D0",
+    background: isDark ? "#142D22" : "#ECFDF5",
+    color: isDark ? "#35C997" : "#059669",
+    border: isDark ? "1px solid #1D4A37" : "1px solid #A7F3D0",
     padding: 15,
     borderRadius: 14,
     marginBottom: 20,
@@ -715,9 +685,9 @@ const styles: Record<string, CSSProperties> = {
     gap: 8,
   },
   error: {
-    background: "#FEF2F2",
-    color: "#DC2626",
-    border: "1px solid #FECACA",
+    background: isDark ? "#331C1F" : "#FEF2F2",
+    color: isDark ? "#FF8F9A" : "#DC2626",
+    border: isDark ? "1px solid #4D262B" : "1px solid #FECACA",
     padding: 15,
     borderRadius: 14,
     marginBottom: 20,
@@ -729,9 +699,9 @@ const styles: Record<string, CSSProperties> = {
   },
   footer: {
     textAlign: "center",
-    color: "#94a3b8",
+    color: isDark ? "#8291A8" : "#94a3b8",
     fontSize: 12,
     marginTop: 25,
     fontWeight: 600,
   },
-};
+});
