@@ -48,9 +48,7 @@ export default function DashboardPage() {
 
     async function initialize() {
       const { data } = await supabase.auth.getSession();
-
       if (!active) return;
-
       const user = data.session?.user;
 
       if (!user) {
@@ -72,22 +70,17 @@ export default function DashboardPage() {
       await loadWallet(user.id);
 
       if (!active) return;
-
       setReady(true);
 
       interval = setInterval(() => {
-        if (active && userId) {
-          loadWallet(userId);
-        }
+        if (active && userId) loadWallet(userId);
       }, 10000);
     }
 
     initialize();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session && active) {
-        router.replace("/login");
-      }
+      if (!session && active) router.replace("/login");
     });
 
     return () => {
@@ -102,13 +95,7 @@ export default function DashboardPage() {
     router.replace("/login");
   }
 
-  const initials = username
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-
+  const initials = username.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("");
   const formatSC = (value: number) => `${value.toFixed(2)} SC`;
 
   const navStyle = {
@@ -127,18 +114,12 @@ export default function DashboardPage() {
   const quickCard = {
     textDecoration: "none",
     color: isDark ? "#E8EEF8" : "#102B59",
-    background: isDark
-      ? "linear-gradient(145deg, #202D40, #172233)"
-      : "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
-    border: isDark
-      ? "1px solid #34445B"
-      : "1px solid rgba(190,215,250,0.75)",
+    background: isDark ? "linear-gradient(145deg, #202D40, #172233)" : "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
+    border: isDark ? "1px solid #34445B" : "1px solid rgba(190,215,250,0.75)",
     borderRadius: 25,
     padding: "19px 15px",
     minHeight: 145,
-    boxShadow: isDark
-      ? "0 12px 25px rgba(0,0,0,0.22)"
-      : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
+    boxShadow: isDark ? "0 12px 25px rgba(0,0,0,0.22)" : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
     display: "flex",
     alignItems: "center",
     gap: 13,
@@ -146,9 +127,7 @@ export default function DashboardPage() {
     overflow: "hidden"
   };
 
-  if (!ready) {
-    return <SkeletonLoader />;
-  }
+  if (!ready) return <SkeletonLoader />;
 
   return (
     <main style={{
@@ -334,9 +313,11 @@ export default function DashboardPage() {
         </button>
       </section>
 
+      {/* PANEL INFERIOR (SOLO EN EL DASHBOARD) */}
       <nav style={{ position: "fixed", bottom: 15, left: "4%", right: "4%", zIndex: 10, display: "flex", alignItems: "center", justifyContent: "space-around", padding: "12px 10px", background: isDark ? "#1B2738" : "#FFFFFF", borderRadius: 35, boxShadow: isDark ? "0 10px 30px rgba(0,0,0,0.35)" : "0 10px 30px rgba(30,85,160,0.15)", border: isDark ? "1px solid #35445A" : "1px solid rgba(190,215,250,0.5)" }}>
         <Link href="/investments" style={navStyle}><span style={{ fontSize: 22 }}>📈</span>Inversiones</Link>
         <Link href="/friends" style={navStyle}><span style={{ fontSize: 22 }}>👥</span>Amigos</Link>
+        
         <Link href="/dashboard" aria-current="page" style={{ ...navStyle, color: isDark ? "#8BB8FF" : "#1762d5", fontWeight: 800 }}>
           <span style={{ width: 52, height: 52, borderRadius: 18, background: "linear-gradient(135deg, #2563eb, #1749b5)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 8px 20px rgba(37,99,235,0.35)", transform: "translateY(-18px)", border: isDark ? "4px solid #1B2738" : "4px solid #FFFFFF" }}>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -345,14 +326,16 @@ export default function DashboardPage() {
           </span>
           <span style={{ transform: "translateY(-10px)" }}>Home</span>
         </Link>
-        <div style={{ ...navStyle, cursor: "default" }} aria-disabled="true" role="presentation">
+
+        <Link href="/achievements" style={navStyle}>
           <svg width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" aria-hidden="true" style={{ marginBottom: 2 }}>
             <path d="M20 34 13 55 27 49 32 59 37 49 51 55 44 34" fill="#2563EB" stroke="none" />
             <circle cx="32" cy="25" r="19" fill="#D6A64A" stroke="#F5D78E" />
             <circle cx="32" cy="25" r="14" stroke="#F5D78E" />
             <path d="m32 14 3.3 7 7.7 1-5.5 5.5 1.3 7.5-6.8-3.5-6.8 3.5 1.3-7.5L21 22l7.7-1Z" fill="#F5D78E" stroke="none" />
           </svg>Logros
-        </div>
+        </Link>
+
         <Link href="/profile" style={navStyle}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginBottom: 2 }}>
             <circle cx="12" cy="8" r="4" /><path d="M5 21v-2a7 7 0 0 1 14 0v2" />
@@ -361,4 +344,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-                                 }
+                                                 }
