@@ -6,7 +6,7 @@ import { useTheme } from "../theme-provider";
 import SkeletonLoader from "../components/SkeletonLoader";
 
 // --- DATOS DE PRUEBA (MOCK DATA) ---
-// Más adelante, estos datos vendrán de Supabase.
+// Todos empiezan desde 0 para simular a un usuario nuevo.
 type AchievementStatus = "locked" | "in_progress" | "unclaimed" | "claimed";
 type Category = "all" | "trading" | "deposits" | "special";
 
@@ -27,10 +27,10 @@ const mockAchievements: Achievement[] = [
     id: "1",
     title: "Primer Paso",
     description: "Realiza tu primer trade en SG INVEST.",
-    reward: "10 SC",
-    progress: 1,
+    reward: "2 SC",
+    progress: 0,
     target: 1,
-    status: "unclaimed",
+    status: "locked",
     category: "trading",
     iconType: "trade",
   },
@@ -38,10 +38,10 @@ const mockAchievements: Achievement[] = [
     id: "2",
     title: "En Racha",
     description: "Haz trading 3 días consecutivos.",
-    reward: "Multiplicador x1.5 (24h)",
-    progress: 2,
+    reward: "5 SC + x1.5 (24h)",
+    progress: 0,
     target: 3,
-    status: "in_progress",
+    status: "locked",
     category: "trading",
     iconType: "fire",
   },
@@ -50,9 +50,9 @@ const mockAchievements: Achievement[] = [
     title: "Bienvenido a Bordo",
     description: "Realiza tu primera recarga en la billetera.",
     reward: "5 SC extra",
-    progress: 1,
+    progress: 0,
     target: 1,
-    status: "claimed",
+    status: "locked",
     category: "deposits",
     iconType: "deposit",
   },
@@ -71,7 +71,7 @@ const mockAchievements: Achievement[] = [
     id: "5",
     title: "Escudo Protector",
     description: "Activa la inversión automática por primera vez.",
-    reward: "Protección de pérdida (1 trade)",
+    reward: "Protección de pérdida",
     progress: 0,
     target: 1,
     status: "locked",
@@ -86,9 +86,9 @@ export default function AchievementsPage() {
 
   const [filter, setFilter] = useState<Category>("all");
   const [achievements, setAchievements] = useState(mockAchievements);
-  const [loading] = useState(false); // Cambiar a true cuando conectemos Supabase
+  const [loading] = useState(false);
 
-  // Simulación de "Reclamar Recompensa"
+  // Simulación de "Reclamar Recompensa" (El backend hará esto de verdad luego)
   const handleClaim = (id: string) => {
     setAchievements(prev => 
       prev.map(ach => 
@@ -171,11 +171,11 @@ export default function AchievementsPage() {
               <h1 style={{ margin: "8px 0", fontSize: "clamp(28px, 6vw, 38px)", fontWeight: 900, letterSpacing: -1 }}>Tus Logros</h1>
               <p style={{ color: isDark ? "#94a3b8" : "#526d94", margin: 0, fontSize: 14 }}>Completa misiones y gana beneficios exclusivos.</p>
             </div>
-            {/* Nivel del usuario (Mock) */}
+            {/* Nivel del usuario (Mock por ahora) */}
             <div style={{ textAlign: "right" }}>
-              <span style={{ fontSize: 12, color: isDark ? "#A9B8CC" : "#64748b", fontWeight: 700 }}>NIVEL 3</span>
+              <span style={{ fontSize: 12, color: isDark ? "#A9B8CC" : "#64748b", fontWeight: 700 }}>NIVEL 1</span>
               <div style={{ width: 80, height: 8, background: isDark ? "#1E293B" : "#E2E8F0", borderRadius: 4, marginTop: 6, overflow: "hidden" }}>
-                <div style={{ width: "60%", height: "100%", background: "linear-gradient(90deg, #168aff, #00D2FF)" }} />
+                <div style={{ width: "10%", height: "100%", background: "linear-gradient(90deg, #168aff, #00D2FF)" }} />
               </div>
             </div>
           </div>
@@ -204,7 +204,6 @@ export default function AchievementsPage() {
         {/* LISTA DE LOGROS */}
         <div style={{ display: "grid", gap: 15 }}>
           {filteredAchievements.map((ach) => {
-            const isCompleted = ach.status === "unclaimed" || ach.status === "claimed";
             const progressPercent = Math.min(100, (ach.progress / ach.target) * 100);
 
             return (
@@ -214,7 +213,7 @@ export default function AchievementsPage() {
                 background: isDark ? "rgba(25,35,51,0.6)" : "rgba(255,255,255,0.8)",
                 border: ach.status === "unclaimed" ? "1px solid rgba(22,138,255,0.5)" : (isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)"),
                 boxShadow: ach.status === "unclaimed" ? "0 0 20px rgba(22,138,255,0.1)" : "none",
-                opacity: ach.status === "locked" ? 0.6 : 1,
+                opacity: ach.status === "locked" ? 0.7 : 1, // Un poco de transparencia si está bloqueado
                 transition: "all 0.3s"
               }}>
                 {/* ICONO */}
@@ -248,7 +247,7 @@ export default function AchievementsPage() {
                   )}
                 </div>
 
-                {/* BOTÓN RECLAMAR */}
+                {/* BOTÓN RECLAMAR (Solo aparece si el backend dice que está listo) */}
                 {ach.status === "unclaimed" && (
                   <button
                     onClick={() => handleClaim(ach.id)}
