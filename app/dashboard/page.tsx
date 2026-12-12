@@ -18,6 +18,9 @@ export default function DashboardPage() {
   const [ready, setReady] = useState(false);
   const [walletError, setWalletError] = useState("");
   const [hasNotifications, setHasNotifications] = useState(false);
+  
+  // Insignia equipada (Simulada por ahora, luego la traes de Supabase)
+  const [equippedBadge, setEquippedBadge] = useState({ name: "Pro Trader", icon: "👑", color: "#FFD700" });
 
   const loadWallet = useCallback(async (userId: string) => {
     const { data, error } = await supabase
@@ -117,12 +120,13 @@ export default function DashboardPage() {
     background: isDark ? "linear-gradient(145deg, #202D40, #172233)" : "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
     border: isDark ? "1px solid #34445B" : "1px solid rgba(190,215,250,0.75)",
     borderRadius: 25,
-    padding: "19px 15px",
-    minHeight: 145,
+    padding: "18px 14px",
+    minHeight: 155,
     boxShadow: isDark ? "0 12px 25px rgba(0,0,0,0.22)" : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
     display: "flex",
-    alignItems: "center",
-    gap: 13,
+    flexDirection: "column" as const,
+    justifyContent: "center",
+    gap: 10,
     position: "relative" as const,
     overflow: "hidden"
   };
@@ -141,6 +145,16 @@ export default function DashboardPage() {
       position: "relative",
       overflowX: "hidden"
     }}>
+      
+      {/* ETIQUETAS DE ESTILO PARA LA ANIMACIÓN DE LA INSIGNIA */}
+      <style>{`
+        @keyframes badgePulse {
+          0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.4); transform: scale(1); }
+          50% { box-shadow: 0 0 15px 5px rgba(255, 215, 0, 0.2); transform: scale(1.05); }
+          100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); transform: scale(1); }
+        }
+      `}</style>
+
       <div style={{
         position: "absolute", top: 0, left: 0, right: 0, height: 230,
         background: isDark ? "linear-gradient(125deg, rgba(80,120,180,0.10), rgba(75,155,255,0.04))" : "linear-gradient(125deg, rgba(255,255,255,0.65), rgba(75,155,255,0.12))",
@@ -163,12 +177,36 @@ export default function DashboardPage() {
               {initials || "U"}
             </div>
           )}
-          <div style={{ minWidth: 0 }}>
-            <div style={{ color: isDark ? "#A9B8CC" : "#526D96", fontSize: 12, marginBottom: 2 }}>Bienvenido</div>
-            <div style={{ color: isDark ? "#F1F5FB" : "#102B59", fontSize: 19, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 190, marginBottom: 4 }}>{username}</div>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "linear-gradient(90deg, #168DFF, #0754CF)", color: "#FFFFFF", padding: "4px 10px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5 }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="#FFD700"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
-              CUENTA SG INVEST
+          
+          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+            <div style={{ color: isDark ? "#A9B8CC" : "#526D96", fontSize: 12 }}>Bienvenido</div>
+            
+            <div style={{ color: isDark ? "#F1F5FB" : "#102B59", fontSize: 19, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 160 }}>
+              {username}
+            </div>
+            
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              {/* CARTEL DE CUENTA */}
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "linear-gradient(90deg, #168DFF, #0754CF)", color: "#FFFFFF", padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5 }}>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="#FFD700"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
+                CUENTA SG INVEST
+              </div>
+
+              {/* INSIGNIA EQUIPADA CON ANIMACIÓN */}
+              {equippedBadge && (
+                <div style={{
+                  display: "inline-flex", alignItems: "center", gap: 4,
+                  background: isDark ? "rgba(255, 215, 0, 0.15)" : "rgba(255, 215, 0, 0.25)",
+                  border: "1px solid #FFD700",
+                  color: isDark ? "#FFD700" : "#B45309",
+                  padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5,
+                  animation: "badgePulse 2s infinite",
+                  textShadow: isDark ? "0 0 5px rgba(255,215,0,0.5)" : "none"
+                }}>
+                  <span style={{ fontSize: 11 }}>{equippedBadge.icon}</span>
+                  {equippedBadge.name.toUpperCase()}
+                </div>
+              )}
             </div>
           </div>
         </Link>
@@ -232,72 +270,81 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* TARJETAS DE ACCESO (CON DISEÑO CORREGIDO PARA MÓVILES) */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 15 }}>
           <Link href="/investments" style={quickCard}>
-            <div style={{ width: 65, height: 65, flexShrink: 0, display: "grid", placeItems: "center" }}>
-              <svg width="61" height="61" viewBox="0 0 64 64" fill="none">
-                <path d="M8 45L23 29L34 37L55 11" stroke="#0785F9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M42 11H55V24" stroke="#0785F9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
-                <rect x="9" y="45" width="12" height="13" rx="3" fill="#A9CFFF" stroke="#438FEF" strokeWidth="2"/>
-                <rect x="27" y="38" width="12" height="20" rx="3" fill="#3789F5" stroke="#1762D5" strokeWidth="2"/>
-                <rect x="45" y="28" width="12" height="30" rx="3" fill="#087CF0" stroke="#1762D5" strokeWidth="2"/>
-              </svg>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%" }}>
+              <div style={{ width: 50, height: 50, flexShrink: 0, display: "grid", placeItems: "center" }}>
+                <svg width="45" height="45" viewBox="0 0 64 64" fill="none">
+                  <path d="M8 45L23 29L34 37L55 11" stroke="#0785F9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M42 11H55V24" stroke="#0785F9" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+                  <rect x="9" y="45" width="12" height="13" rx="3" fill="#A9CFFF" stroke="#438FEF" strokeWidth="2"/>
+                  <rect x="27" y="38" width="12" height="20" rx="3" fill="#3789F5" stroke="#1762D5" strokeWidth="2"/>
+                  <rect x="45" y="28" width="12" height="30" rx="3" fill="#087CF0" stroke="#1762D5" strokeWidth="2"/>
+                </svg>
+              </div>
+              <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", background: isDark ? "#293B55" : "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 20, fontWeight: 800 }}>›</div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 15, display: "block" }}>Inversiones</strong>
-              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Explorar simulaciones</span>
+            <div style={{ width: "100%", marginTop: 4 }}>
+              <strong style={{ fontSize: 15, display: "block", marginBottom: 4 }}>Inversiones</strong>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", lineHeight: 1.3 }}>Explorar simulaciones</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#293B55" : "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 24, fontWeight: 800 }}>›</div>
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #1689F8, #00C2FF)" }} />
+            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 6, background: "linear-gradient(90deg, #1689F8, #00C2FF)" }} />
           </Link>
 
           <Link href="/friends" style={quickCard}>
-            <div style={{ width: 65, height: 65, flexShrink: 0, display: "grid", placeItems: "center" }}>
-              <svg width="61" height="61" viewBox="0 0 64 64" fill="none">
-                <circle cx="24" cy="18" r="12" fill="#5365FF"/>
-                <circle cx="45" cy="23" r="10" fill="#9639EE"/>
-                <path d="M4 53C4 39 12 32 24 32C36 32 43 39 43 53V56H4V53Z" fill="#4154E8" stroke="#7185FF" strokeWidth="2"/>
-                <path d="M35 39C38 35 42 33 47 33C56 33 62 40 62 53V56H42" fill="#7626DB" stroke="#A46AFF" strokeWidth="2"/>
-              </svg>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%" }}>
+              <div style={{ width: 50, height: 50, flexShrink: 0, display: "grid", placeItems: "center" }}>
+                <svg width="45" height="45" viewBox="0 0 64 64" fill="none">
+                  <circle cx="24" cy="18" r="12" fill="#5365FF"/>
+                  <circle cx="45" cy="23" r="10" fill="#9639EE"/>
+                  <path d="M4 53C4 39 12 32 24 32C36 32 43 39 43 53V56H4V53Z" fill="#4154E8" stroke="#7185FF" strokeWidth="2"/>
+                  <path d="M35 39C38 35 42 33 47 33C56 33 62 40 62 53V56H42" fill="#7626DB" stroke="#A46AFF" strokeWidth="2"/>
+                </svg>
+              </div>
+              <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", background: isDark ? "#352B50" : "#F0E9FF", display: "grid", placeItems: "center", color: "#A58AFF", fontSize: 20, fontWeight: 800 }}>›</div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 15, display: "block" }}>Amigos</strong>
-              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Comparte invitaciones</span>
+            <div style={{ width: "100%", marginTop: 4 }}>
+              <strong style={{ fontSize: 15, display: "block", marginBottom: 4 }}>Amigos</strong>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", lineHeight: 1.3 }}>Comparte invitaciones</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#352B50" : "#F0E9FF", display: "grid", placeItems: "center", color: "#A58AFF", fontSize: 24, fontWeight: 800 }}>›</div>
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #7542F4, #D44BFA)" }} />
+            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 6, background: "linear-gradient(90deg, #7542F4, #D44BFA)" }} />
           </Link>
 
           <Link href="/history" style={quickCard}>
-            <div style={{ width: 65, height: 65, flexShrink: 0, display: "grid", placeItems: "center" }}>
-              <svg width="61" height="61" viewBox="0 0 64 64" fill="none">
-                <circle cx="32" cy="32" r="24" stroke="#05C8D7" strokeWidth="7"/>
-                <path d="M32 17V33L43 40" stroke="#0AAEBE" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M10 24L5 33L16 35" stroke="#05C8D7" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M53 42L59 33L48 31" stroke="#05C8D7" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%" }}>
+              <div style={{ width: 50, height: 50, flexShrink: 0, display: "grid", placeItems: "center" }}>
+                <svg width="45" height="45" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="32" r="24" stroke="#05C8D7" strokeWidth="7"/>
+                  <path d="M32 17V33L43 40" stroke="#0AAEBE" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M10 24L5 33L16 35" stroke="#05C8D7" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M53 42L59 33L48 31" stroke="#05C8D7" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", background: isDark ? "#203D49" : "#E4FAFC", display: "grid", placeItems: "center", color: "#32C9D5", fontSize: 20, fontWeight: 800 }}>›</div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 15, display: "block" }}>Historial</strong>
-              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Movimientos de demostración</span>
+            <div style={{ width: "100%", marginTop: 4 }}>
+              <strong style={{ fontSize: 15, display: "block", marginBottom: 4 }}>Historial</strong>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", lineHeight: 1.3 }}>Tus movimientos</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#203D49" : "#E4FAFC", display: "grid", placeItems: "center", color: "#32C9D5", fontSize: 24, fontWeight: 800 }}>›</div>
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #00C4D1, #35E0CF)" }} />
+            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 6, background: "linear-gradient(90deg, #00C4D1, #35E0CF)" }} />
           </Link>
 
           <Link href="/profile" style={quickCard}>
-            <div style={{ width: 65, height: 65, flexShrink: 0, display: "grid", placeItems: "center" }}>
-              <svg width="61" height="61" viewBox="0 0 64 64" fill="none">
-                <circle cx="32" cy="20" r="15" fill="#087CF0" stroke="#55B5FF" strokeWidth="2"/>
-                <path d="M9 58C9 43 18 36 32 36C46 36 55 43 55 58" fill="#1762D5" stroke="#55A7FF" strokeWidth="2"/>
-              </svg>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%" }}>
+              <div style={{ width: 50, height: 50, flexShrink: 0, display: "grid", placeItems: "center" }}>
+                <svg width="45" height="45" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="20" r="15" fill="#087CF0" stroke="#55B5FF" strokeWidth="2"/>
+                  <path d="M9 58C9 43 18 36 32 36C46 36 55 43 55 58" fill="#1762D5" stroke="#55A7FF" strokeWidth="2"/>
+                </svg>
+              </div>
+              <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", background: isDark ? "#293B55" : "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 20, fontWeight: 800 }}>›</div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 15, display: "block" }}>Perfil</strong>
-              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", marginTop: 7 }}>Tu información personal</span>
+            <div style={{ width: "100%", marginTop: 4 }}>
+              <strong style={{ fontSize: 15, display: "block", marginBottom: 4 }}>Perfil</strong>
+              <span style={{ color: isDark ? "#A9B8CC" : "#7083A1", fontSize: 11, display: "block", lineHeight: 1.3 }}>Tu información</span>
             </div>
-            <div style={{ width: 35, height: 35, flexShrink: 0, borderRadius: "50%", background: isDark ? "#293B55" : "#E8F2FF", display: "grid", placeItems: "center", color: "#1762D5", fontSize: 24, fontWeight: 800 }}>›</div>
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 7, background: "linear-gradient(90deg, #087CF0, #478EFF)" }} />
+            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 6, background: "linear-gradient(90deg, #087CF0, #478EFF)" }} />
           </Link>
         </div>
 
@@ -313,7 +360,6 @@ export default function DashboardPage() {
         </button>
       </section>
 
-      {/* PANEL INFERIOR (SOLO EN EL DASHBOARD) */}
       <nav style={{ position: "fixed", bottom: 15, left: "4%", right: "4%", zIndex: 10, display: "flex", alignItems: "center", justifyContent: "space-around", padding: "12px 10px", background: isDark ? "#1B2738" : "#FFFFFF", borderRadius: 35, boxShadow: isDark ? "0 10px 30px rgba(0,0,0,0.35)" : "0 10px 30px rgba(30,85,160,0.15)", border: isDark ? "1px solid #35445A" : "1px solid rgba(190,215,250,0.5)" }}>
         <Link href="/investments" style={navStyle}><span style={{ fontSize: 22 }}>📈</span>Inversiones</Link>
         <Link href="/friends" style={navStyle}><span style={{ fontSize: 22 }}>👥</span>Amigos</Link>
@@ -344,4 +390,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-                                                 }
+    }
