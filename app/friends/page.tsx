@@ -9,9 +9,9 @@ import SkeletonLoader from "../components/SkeletonLoader";
 
 type FriendResult = {
   id: string;
-  name: string;
-  badge: string;
-  badgeIcon: string;
+  username: string;
+  public_id: string;
+  equipped_badge_code: string | null;
 };
 
 export default function FriendsPage() {
@@ -25,6 +25,9 @@ export default function FriendsPage() {
   const [searchResult, setSearchResult] = useState<FriendResult | null>(null);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
+  
+  // Para saber qué insignia mostrar en el resultado
+  const [badgeInfo, setBadgeInfo] = useState<{ name: string; icon: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,28 +43,48 @@ export default function FriendsPage() {
     return () => { active = false; };
   }, [router]);
 
-  const handleSearch = (e: FormEvent) => {
+  const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
 
     setSearching(true);
     setSearchResult(null);
+    setBadgeInfo(null);
     setMessage("");
 
-    setTimeout(() => {
-      // Simulación de búsqueda
-      if (searchQuery.toUpperCase() === "SG-A1B2C3") {
-        setSearchResult({
-          id: "123",
-          name: "Juan Díaz",
-          badge: "Pro Trader",
-          badgeIcon: "👑",
-        });
-      } else {
-        setMessage("No se encontró ningún usuario con ese ID.");
-      }
+    // BUSQUEDA REAL EN SUPABASE
+    const { data, error } = await supabase
+      .from("sg_profiles")
+      .select("id, username, public_id, equipped_badge_code")
+      .eq("public_id", searchQuery.trim().toUpperCase())
+      .single();
+
+    if (error || !data) {
+      setMessage("No se encontró ningún usuario con ese ID.");
       setSearching(false);
-    }, 1000);
+      return;
+    }
+
+    if (data.id === userId) {
+      setMessage("Ese ID te pertenece a ti.");
+      setSearching(false);
+      return;
+    }
+
+    setSearchResult(data);
+
+    // Si el amigo tiene una insignia equipada, buscamos sus datos para mostrarla
+    if (data.equipped_badge_code) {
+      const { data: badgeData } = await supabase
+        .from("sg_badges")
+        .select("name, icon")
+        .eq("code", data.equipped_badge_code)
+        .single();
+        
+      if (badgeData) setBadgeInfo(badgeData);
+    }
+
+    setSearching(false);
   };
 
   if (!ready) return <SkeletonLoader />;
@@ -104,7 +127,7 @@ export default function FriendsPage() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             <input 
               type="text" 
-              placeholder="Buscar por ID (Ej: SG-A1B2C3)" 
+              placeholder="Buscar por ID (Ej: SG-XXXXXX)" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
               style={{ width: "100%", height: 52, border: "none", background: "transparent", color: isDark ? "#fff" : "#102d5c", fontSize: 14, fontWeight: 700, outline: "none", paddingLeft: 10 }}
@@ -121,17 +144,23 @@ export default function FriendsPage() {
           </div>
         )}
 
+        {/* RESULTADO REAL DE LA BÚSQUEDA */}
         {searchResult && (
           <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
             <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Resultado de búsqueda</h3>
             <Link href={`/users/${searchResult.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textDecoration: "none", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
-                <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>{searchResult.name.charAt(0)}</div>
+                <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>{searchResult.username?.charAt(0).toUpperCase()}</div>
                 <div>
-                  <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>{searchResult.name}</h4>
-                  <span className="badge-glow" style={{ fontSize: 11, fontWeight: 700 }}>
-                    {searchResult.badgeIcon} {searchResult.badge}
-                  </span>
+                  <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>{searchResult.username}</h4>
+                  {badgeInfo && (
+                    <span className="badge-glow" style={{ fontSize: 11, fontWeight: 700 }}>
+                      {badgeInfo.icon} {badgeInfo.name}
+                    </span>
+                  )}
+                  {!badgeInfo && (
+                    <span style={{ fontSize: 11, color: isDark ? "#A9B8CC" : "#64748b" }}>Sin insignia equipada</span>
+                  )}
                 </div>
               </div>
               <span style={{ color: "#168aff", fontWeight: 900, fontSize: 13 }}>Ver perfil →</span>
@@ -171,4 +200,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-    }
+}
