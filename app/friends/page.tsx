@@ -33,7 +33,6 @@ export default function FriendsPage() {
   const [message, setMessage] = useState("");
   const [badgeInfo, setBadgeInfo] = useState<{ name: string; icon: string } | null>(null);
   
-  // Estados para amigos reales y solicitudes
   const [myFriends, setMyFriends] = useState<FriendProfile[]>([]);
   const [requestStatus, setRequestStatus] = useState<"none" | "sent" | "received" | "friends">("none");
 
@@ -52,24 +51,33 @@ export default function FriendsPage() {
     return () => { active = false; };
   }, [router]);
 
+  // CORRECCIÓN: Consultas separadas para evitar fallos del .or()
   const loadFriends = async (uid: string) => {
-    // Buscar todas las solicitudes aceptadas
-    const { data: requests } = await supabase
+    const { data: sent } = await supabase
       .from("sg_friend_requests")
-      .select("id, sender_id, receiver_id")
-      .eq("status", "accepted")
-      .or(`sender_id.eq.${uid},receiver_id.eq.${uid}`);
+      .select("receiver_id")
+      .eq("sender_id", uid)
+      .eq("status", "accepted");
 
-    if (!requests) return;
+    const { data: received } = await supabase
+      .from("sg_friend_requests")
+      .select("sender_id")
+      .eq("receiver_id", uid)
+      .eq("status", "accepted");
 
-    const friendIds = requests.map(r => r.sender_id === uid ? r.receiver_id : r.sender_id);
-    
+    const friendIds = [
+      ...(sent || []).map(r => r.receiver_id),
+      ...(received || []).map(r => r.sender_id)
+    ];
+
     if (friendIds.length > 0) {
       const { data: profiles } = await supabase
         .from("sg_profiles")
         .select("id, username, avatar_url")
         .in("id", friendIds);
       if (profiles) setMyFriends(profiles);
+    } else {
+      setMyFriends([]);
     }
   };
 
@@ -108,10 +116,10 @@ export default function FriendsPage() {
       if (badgeData) setBadgeInfo(badgeData);
     }
 
-    // Verificar si ya son amigos o hay solicitud pendiente
+    // Verificar si ya son amigos o hay solicitud
     const { data: existingReq } = await supabase
       .from("sg_friend_requests")
-      .select("status, sender_id, receiver_id")
+      .select("status, sender_id")
       .or(`and(sender_id.eq.${userId},receiver_id.eq.${data.id}),and(sender_id.eq.${data.id},receiver_id.eq.${userId})`)
       .maybeSingle();
 
@@ -129,6 +137,14 @@ export default function FriendsPage() {
     if (!searchResult || !userId) return;
     setMessage("Enviando solicitud...");
 
+    // CORRECCIÓN: Borrar solicitud anterior si existe (para evitar error de duplicado)
+    await supabase
+      .from("sg_friend_requests")
+      .delete()
+      .eq("sender_id", userId)
+      .eq("receiver_id", searchResult.id);
+
+    // Insertar nueva solicitud
     const { error } = await supabase.from("sg_friend_requests").insert({
       sender_id: userId,
       receiver_id: searchResult.id,
@@ -186,7 +202,6 @@ export default function FriendsPage() {
 
         {message && <div style={{ padding: 15, background: isDark ? "#331C1F" : "#FEF2F2", border: isDark ? "1px solid #4D262B" : "1px solid #FECACA", color: isDark ? "#FF8F9A" : "#DC2626", borderRadius: 14, fontSize: 13, fontWeight: 600, marginBottom: 20 }}>{message}</div>}
 
-        {/* RESULTADO DE BÚSQUEDA CON BOTÓN AÑADIR */}
         {searchResult && (
           <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
             <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Resultado de búsqueda</h3>
@@ -210,7 +225,6 @@ export default function FriendsPage() {
           </div>
         )}
 
-        {/* LISTA DE AMIGOS REALES */}
         <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Mis Amigos</h3>
           
@@ -235,7 +249,6 @@ export default function FriendsPage() {
           )}
         </div>
 
-        {/* TARJETA DEL CÓDIGO DE INVITACIÓN */}
         <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24 }}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: 0 }}>Tu código de invitación</h3>
           <div style={{ padding: "20px", borderRadius: 18, background: isDark ? "#111B29" : "#F0F6FF", border: isDark ? "2px dashed #39485E" : "2px dashed #9AC2FF", color: isDark ? "#8BB8FF" : "#0751d8", textAlign: "center", fontSize: 26, fontWeight: 900, letterSpacing: 3, marginTop: 18 }}>
