@@ -49,6 +49,7 @@ export default function FriendsPage() {
     setMessage("");
 
     setTimeout(() => {
+      // Simulación de búsqueda
       if (searchQuery.toUpperCase() === "SG-A1B2C3") {
         setSearchResult({
           id: "123",
@@ -138,23 +139,27 @@ export default function FriendsPage() {
           </div>
         )}
 
+        {/* ESTADO VACÍO DE AMIGOS */}
         <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Mis Amigos</h3>
-
-          <Link href="/users/123" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textDecoration: "none", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
-              <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>J</div>
-              <div>
-                <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>Juan Díaz</h4>
-                <span className="badge-glow" style={{ fontSize: 11, fontWeight: 700 }}>
-                  👑 Pro Trader
-                </span>
-              </div>
+          
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 20px", textAlign: "center" }}>
+            <div style={{ width: 80, height: 80, borderRadius: "50%", background: isDark ? "rgba(22,138,255,0.1)" : "#F0F6FF", display: "grid", placeItems: "center", marginBottom: 20 }}>
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
             </div>
-            <span style={{ color: "#168aff", fontWeight: 900, fontSize: 13 }}>Ver perfil →</span>
-          </Link>
+            <h4 style={{ margin: "0 0 8px 0", fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>Aún no tienes amigos</h4>
+            <p style={{ margin: 0, color: isDark ? "#A9B8CC" : "#64748b", fontSize: 13, lineHeight: 1.5, maxWidth: 280 }}>
+              Comparte tu código de invitación para que otras personas se unan a SG INVEST y puedan aparecer aquí.
+            </p>
+          </div>
         </div>
 
+        {/* TARJETA DEL CÓDIGO DE INVITACIÓN */}
         <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24 }}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: 0 }}>Tu código de invitación</h3>
           <div style={{ padding: "20px", borderRadius: 18, background: isDark ? "#111B29" : "#F0F6FF", border: isDark ? "2px dashed #39485E" : "2px dashed #9AC2FF", color: isDark ? "#8BB8FF" : "#0751d8", textAlign: "center", fontSize: 26, fontWeight: 900, letterSpacing: 3, marginTop: 18 }}>
@@ -166,4 +171,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-          }
+    }
