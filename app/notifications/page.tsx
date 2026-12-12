@@ -25,11 +25,12 @@ export default function NotificationsPage() {
   const [message, setMessage] = useState("");
 
   const loadNotifications = async (uid: string) => {
-    // Traemos TODAS las solicitudes recibidas, ordenadas por fecha
+    // CORRECCIÓN: Solo traemos las que no han sido borradas del buzón
     const { data: reqs } = await supabase
       .from("sg_friend_requests")
       .select("id, sender_id, status, created_at")
       .eq("receiver_id", uid)
+      .eq("deleted_by_receiver", false)
       .order("created_at", { ascending: false });
 
     if (reqs && reqs.length > 0) {
@@ -69,13 +70,11 @@ export default function NotificationsPage() {
   }, [router]);
 
   const handleAction = async (requestId: string, action: "accepted" | "rejected") => {
-    // 1. Actualizamos en Supabase
     await supabase
       .from("sg_friend_requests")
       .update({ status: action })
       .eq("id", requestId);
 
-    // 2. Actualizamos la interfaz localmente para que baje a la sección de leídas
     setNotifications(prev => prev.map(n => 
       n.id === requestId ? { ...n, status: action } : n
     ));
@@ -84,20 +83,30 @@ export default function NotificationsPage() {
     setTimeout(() => setMessage(""), 3000);
   };
 
+  // CORRECCIÓN: Borrado lógico (no destruye la amistad)
   const deleteNotification = async (id: string) => {
-    await supabase.from("sg_friend_requests").delete().eq("id", id);
+    await supabase
+      .from("sg_friend_requests")
+      .update({ deleted_by_receiver: true })
+      .eq("id", id);
+      
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
+  // CORRECCIÓN: Borrado lógico masivo
   const deleteAllNotifications = async () => {
     if (!confirm("¿Estás seguro de que quieres borrar todo el buzón?")) return;
-    await supabase.from("sg_friend_requests").delete().eq("receiver_id", userId);
+    
+    await supabase
+      .from("sg_friend_requests")
+      .update({ deleted_by_receiver: true })
+      .eq("receiver_id", userId);
+      
     setNotifications([]);
   };
 
   if (loading) return <SkeletonLoader />;
 
-  // Separamos las pendientes de las que ya se procesaron
   const pendingNotifs = notifications.filter(n => n.status === "pending");
   const readNotifs = notifications.filter(n => n.status !== "pending");
 
@@ -133,7 +142,6 @@ export default function NotificationsPage() {
           </span>
         )}
 
-        {/* BOTÓN DE BASURA INDIVIDUAL */}
         <button onClick={() => deleteNotification(req.id)} title="Eliminar notificación" style={{ background: "transparent", border: "none", cursor: "pointer", display: "grid", placeItems: "center", color: isDark ? "#64748b" : "#94a3b8", transition: "color 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.color = "#EF4444"} onMouseLeave={(e) => e.currentTarget.style.color = isDark ? "#64748b" : "#94a3b8"}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
         </button>
@@ -177,7 +185,6 @@ export default function NotificationsPage() {
           </div>
         )}
 
-        {/* SECCIÓN PENDIENTES */}
         {pendingNotifs.length > 0 && (
           <div style={{ marginBottom: 30 }}>
             <h3 style={{ fontSize: 14, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", marginBottom: 15, textTransform: "uppercase", letterSpacing: 1 }}>Nuevas</h3>
@@ -187,7 +194,6 @@ export default function NotificationsPage() {
           </div>
         )}
 
-        {/* SECCIÓN LEÍDAS / PROCESADAS */}
         {readNotifs.length > 0 && (
           <div>
             <h3 style={{ fontSize: 14, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", marginBottom: 15, textTransform: "uppercase", letterSpacing: 1 }}>Historial</h3>
@@ -200,4 +206,4 @@ export default function NotificationsPage() {
       </div>
     </main>
   );
-}
+             }
