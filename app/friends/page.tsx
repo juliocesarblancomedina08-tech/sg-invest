@@ -51,19 +51,9 @@ export default function FriendsPage() {
     return () => { active = false; };
   }, [router]);
 
-  // CORRECCIÓN: Consultas separadas para evitar fallos del .or()
   const loadFriends = async (uid: string) => {
-    const { data: sent } = await supabase
-      .from("sg_friend_requests")
-      .select("receiver_id")
-      .eq("sender_id", uid)
-      .eq("status", "accepted");
-
-    const { data: received } = await supabase
-      .from("sg_friend_requests")
-      .select("sender_id")
-      .eq("receiver_id", uid)
-      .eq("status", "accepted");
+    const { data: sent } = await supabase.from("sg_friend_requests").select("receiver_id").eq("sender_id", uid).eq("status", "accepted");
+    const { data: received } = await supabase.from("sg_friend_requests").select("sender_id").eq("receiver_id", uid).eq("status", "accepted");
 
     const friendIds = [
       ...(sent || []).map(r => r.receiver_id),
@@ -71,10 +61,7 @@ export default function FriendsPage() {
     ];
 
     if (friendIds.length > 0) {
-      const { data: profiles } = await supabase
-        .from("sg_profiles")
-        .select("id, username, avatar_url")
-        .in("id", friendIds);
+      const { data: profiles } = await supabase.from("sg_profiles").select("id, username, avatar_url").in("id", friendIds);
       if (profiles) setMyFriends(profiles);
     } else {
       setMyFriends([]);
@@ -116,7 +103,6 @@ export default function FriendsPage() {
       if (badgeData) setBadgeInfo(badgeData);
     }
 
-    // Verificar si ya son amigos o hay solicitud
     const { data: existingReq } = await supabase
       .from("sg_friend_requests")
       .select("status, sender_id")
@@ -137,14 +123,14 @@ export default function FriendsPage() {
     if (!searchResult || !userId) return;
     setMessage("Enviando solicitud...");
 
-    // CORRECCIÓN: Borrar solicitud anterior si existe (para evitar error de duplicado)
+    // 1. Borrar solicitud anterior si existe (Ahora sí tenemos permiso)
     await supabase
       .from("sg_friend_requests")
       .delete()
       .eq("sender_id", userId)
       .eq("receiver_id", searchResult.id);
 
-    // Insertar nueva solicitud
+    // 2. Insertar nueva solicitud
     const { error } = await supabase.from("sg_friend_requests").insert({
       sender_id: userId,
       receiver_id: searchResult.id,
@@ -152,7 +138,8 @@ export default function FriendsPage() {
     });
 
     if (error) {
-      setMessage("Error al enviar solicitud.");
+      console.error("Error de Supabase:", error); // Para debug
+      setMessage("Error al enviar solicitud. Revisa la consola.");
     } else {
       setMessage("¡Solicitud enviada con éxito!");
       setRequestStatus("sent");
@@ -171,12 +158,7 @@ export default function FriendsPage() {
           50% { box-shadow: 0 0 10px 3px rgba(255, 215, 0, 0.15); }
           100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
         }
-        .badge-glow {
-          animation: friendBadgePulse 2.5s infinite;
-          display: inline-flex; align-items: center; gap: 4px;
-          background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.5);
-          padding: 2px 8px; border-radius: 12px; color: #D97706;
-        }
+        .badge-glow { animation: friendBadgePulse 2.5s infinite; display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.5); padding: 2px 8px; border-radius: 12px; color: #D97706; }
       `}</style>
 
       <div style={{ maxWidth: 650, margin: "0 auto" }}>
@@ -260,4 +242,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-}
+        }
