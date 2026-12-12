@@ -14,6 +14,12 @@ type FriendResult = {
   equipped_badge_code: string | null;
 };
 
+type FriendProfile = {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+};
+
 export default function FriendsPage() {
   const router = useRouter();
   const { theme } = useTheme();
@@ -25,9 +31,11 @@ export default function FriendsPage() {
   const [searchResult, setSearchResult] = useState<FriendResult | null>(null);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
-  
-  // Para saber qué insignia mostrar en el resultado
   const [badgeInfo, setBadgeInfo] = useState<{ name: string; icon: string } | null>(null);
+  
+  // Estados para amigos reales y solicitudes
+  const [myFriends, setMyFriends] = useState<FriendProfile[]>([]);
+  const [requestStatus, setRequestStatus] = useState<"none" | "sent" | "received" | "friends">("none");
 
   useEffect(() => {
     let active = true;
@@ -37,11 +45,33 @@ export default function FriendsPage() {
       const user = data.session?.user;
       if (!user) { router.replace("/login"); return; }
       setUserId(user.id);
+      await loadFriends(user.id);
       setReady(true);
     }
     loadUser();
     return () => { active = false; };
   }, [router]);
+
+  const loadFriends = async (uid: string) => {
+    // Buscar todas las solicitudes aceptadas
+    const { data: requests } = await supabase
+      .from("sg_friend_requests")
+      .select("id, sender_id, receiver_id")
+      .eq("status", "accepted")
+      .or(`sender_id.eq.${uid},receiver_id.eq.${uid}`);
+
+    if (!requests) return;
+
+    const friendIds = requests.map(r => r.sender_id === uid ? r.receiver_id : r.sender_id);
+    
+    if (friendIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from("sg_profiles")
+        .select("id, username, avatar_url")
+        .in("id", friendIds);
+      if (profiles) setMyFriends(profiles);
+    }
+  };
 
   const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,8 +81,8 @@ export default function FriendsPage() {
     setSearchResult(null);
     setBadgeInfo(null);
     setMessage("");
+    setRequestStatus("none");
 
-    // BUSQUEDA REAL EN SUPABASE
     const { data, error } = await supabase
       .from("sg_profiles")
       .select("id, username, public_id, equipped_badge_code")
@@ -73,18 +103,45 @@ export default function FriendsPage() {
 
     setSearchResult(data);
 
-    // Si el amigo tiene una insignia equipada, buscamos sus datos para mostrarla
     if (data.equipped_badge_code) {
-      const { data: badgeData } = await supabase
-        .from("sg_badges")
-        .select("name, icon")
-        .eq("code", data.equipped_badge_code)
-        .single();
-        
+      const { data: badgeData } = await supabase.from("sg_badges").select("name, icon").eq("code", data.equipped_badge_code).single();
       if (badgeData) setBadgeInfo(badgeData);
     }
 
+    // Verificar si ya son amigos o hay solicitud pendiente
+    const { data: existingReq } = await supabase
+      .from("sg_friend_requests")
+      .select("status, sender_id, receiver_id")
+      .or(`and(sender_id.eq.${userId},receiver_id.eq.${data.id}),and(sender_id.eq.${data.id},receiver_id.eq.${userId})`)
+      .maybeSingle();
+
+    if (existingReq) {
+      if (existingReq.status === "accepted") setRequestStatus("friends");
+      else if (existingReq.status === "pending") {
+        setRequestStatus(existingReq.sender_id === userId ? "sent" : "received");
+      }
+    }
+
     setSearching(false);
+  };
+
+  const sendFriendRequest = async () => {
+    if (!searchResult || !userId) return;
+    setMessage("Enviando solicitud...");
+
+    const { error } = await supabase.from("sg_friend_requests").insert({
+      sender_id: userId,
+      receiver_id: searchResult.id,
+      status: "pending"
+    });
+
+    if (error) {
+      setMessage("Error al enviar solicitud.");
+    } else {
+      setMessage("¡Solicitud enviada con éxito!");
+      setRequestStatus("sent");
+    }
+    setTimeout(() => setMessage(""), 3000);
   };
 
   if (!ready) return <SkeletonLoader />;
@@ -100,14 +157,9 @@ export default function FriendsPage() {
         }
         .badge-glow {
           animation: friendBadgePulse 2.5s infinite;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          background: rgba(255, 215, 0, 0.1);
-          border: 1px solid rgba(255, 215, 0, 0.5);
-          padding: 2px 8px;
-          border-radius: 12px;
-          color: #D97706;
+          display: inline-flex; align-items: center; gap: 4px;
+          background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.5);
+          padding: 2px 8px; border-radius: 12px; color: #D97706;
         }
       `}</style>
 
@@ -125,67 +177,62 @@ export default function FriendsPage() {
         <form onSubmit={handleSearch} style={{ display: "flex", gap: 10, marginBottom: 25 }}>
           <div style={{ flex: 1, display: "flex", alignItems: "center", background: isDark ? "rgba(25,35,51,0.8)" : "#ffffff", border: isDark ? "1px solid #394A62" : "1px solid #9AC2FF", borderRadius: 16, padding: "0 15px", boxShadow: "0 4px 10px rgba(0,0,0,0.1)" }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input 
-              type="text" 
-              placeholder="Buscar por ID (Ej: SG-XXXXXX)" 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
-              style={{ width: "100%", height: 52, border: "none", background: "transparent", color: isDark ? "#fff" : "#102d5c", fontSize: 14, fontWeight: 700, outline: "none", paddingLeft: 10 }}
-            />
+            <input type="text" placeholder="Buscar por ID (Ej: SG-XXXXXX)" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value.toUpperCase())} style={{ width: "100%", height: 52, border: "none", background: "transparent", color: isDark ? "#fff" : "#102d5c", fontSize: 14, fontWeight: 700, outline: "none", paddingLeft: 10 }} />
           </div>
           <button type="submit" disabled={searching} style={{ padding: "0 24px", borderRadius: 16, border: "none", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", fontWeight: 900, fontSize: 14, cursor: searching ? "not-allowed" : "pointer", opacity: searching ? 0.7 : 1 }}>
             {searching ? "..." : "BUSCAR"}
           </button>
         </form>
 
-        {message && (
-          <div style={{ padding: 15, background: isDark ? "#331C1F" : "#FEF2F2", border: isDark ? "1px solid #4D262B" : "1px solid #FECACA", color: isDark ? "#FF8F9A" : "#DC2626", borderRadius: 14, fontSize: 13, fontWeight: 600, marginBottom: 20 }}>
-            {message}
-          </div>
-        )}
+        {message && <div style={{ padding: 15, background: isDark ? "#331C1F" : "#FEF2F2", border: isDark ? "1px solid #4D262B" : "1px solid #FECACA", color: isDark ? "#FF8F9A" : "#DC2626", borderRadius: 14, fontSize: 13, fontWeight: 600, marginBottom: 20 }}>{message}</div>}
 
-        {/* RESULTADO REAL DE LA BÚSQUEDA */}
+        {/* RESULTADO DE BÚSQUEDA CON BOTÓN AÑADIR */}
         {searchResult && (
           <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
             <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Resultado de búsqueda</h3>
-            <Link href={`/users/${searchResult.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textDecoration: "none", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
                 <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>{searchResult.username?.charAt(0).toUpperCase()}</div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>{searchResult.username}</h4>
-                  {badgeInfo && (
-                    <span className="badge-glow" style={{ fontSize: 11, fontWeight: 700 }}>
-                      {badgeInfo.icon} {badgeInfo.name}
-                    </span>
-                  )}
-                  {!badgeInfo && (
-                    <span style={{ fontSize: 11, color: isDark ? "#A9B8CC" : "#64748b" }}>Sin insignia equipada</span>
-                  )}
+                  {badgeInfo && <span className="badge-glow" style={{ fontSize: 11, fontWeight: 700 }}>{badgeInfo.icon} {badgeInfo.name}</span>}
+                  {!badgeInfo && <span style={{ fontSize: 11, color: isDark ? "#A9B8CC" : "#64748b" }}>Sin insignia equipada</span>}
                 </div>
               </div>
-              <span style={{ color: "#168aff", fontWeight: 900, fontSize: 13 }}>Ver perfil →</span>
-            </Link>
+              
+              {requestStatus === "none" && (
+                <button onClick={sendFriendRequest} style={{ padding: "10px 16px", borderRadius: 12, border: "none", background: "linear-gradient(135deg, #10B981, #047857)", color: "#fff", fontSize: 12, fontWeight: 900, cursor: "pointer", boxShadow: "0 4px 10px rgba(16,185,129,0.3)" }}>AÑADIR</button>
+              )}
+              {requestStatus === "sent" && <span style={{ fontSize: 12, fontWeight: 700, color: "#F59E0B" }}>Pendiente</span>}
+              {requestStatus === "received" && <span style={{ fontSize: 12, fontWeight: 700, color: "#10B981" }}>Te envió sol.</span>}
+              {requestStatus === "friends" && <span style={{ fontSize: 12, fontWeight: 700, color: "#168aff" }}>Amigos</span>}
+            </div>
           </div>
         )}
 
-        {/* ESTADO VACÍO DE AMIGOS */}
+        {/* LISTA DE AMIGOS REALES */}
         <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Mis Amigos</h3>
           
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 20px", textAlign: "center" }}>
-            <div style={{ width: 80, height: 80, borderRadius: "50%", background: isDark ? "rgba(22,138,255,0.1)" : "#F0F6FF", display: "grid", placeItems: "center", marginBottom: 20 }}>
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-              </svg>
+          {myFriends.length === 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "30px 20px", textAlign: "center" }}>
+              <div style={{ width: 80, height: 80, borderRadius: "50%", background: isDark ? "rgba(22,138,255,0.1)" : "#F0F6FF", display: "grid", placeItems: "center", marginBottom: 20 }}>
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+              </div>
+              <h4 style={{ margin: "0 0 8px 0", fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>Aún no tienes amigos</h4>
+              <p style={{ margin: 0, color: isDark ? "#A9B8CC" : "#64748b", fontSize: 13 }}>Busca a alguien por su ID y envíale una solicitud.</p>
             </div>
-            <h4 style={{ margin: "0 0 8px 0", fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>Aún no tienes amigos</h4>
-            <p style={{ margin: 0, color: isDark ? "#A9B8CC" : "#64748b", fontSize: 13, lineHeight: 1.5, maxWidth: 280 }}>
-              Comparte tu código de invitación para que otras personas se unan a SG INVEST y puedan aparecer aquí.
-            </p>
-          </div>
+          ) : (
+            <div style={{ display: "grid", gap: 10 }}>
+              {myFriends.map(friend => (
+                <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 15, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
+                  <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 16 }}>{friend.username?.charAt(0).toUpperCase()}</div>
+                  <span style={{ flex: 1, fontSize: 14, fontWeight: 800, color: isDark ? "#E8EEF8" : "#102d5c" }}>{friend.username}</span>
+                  <Link href={`/users/${friend.id}`} style={{ color: "#168aff", fontWeight: 900, fontSize: 12, textDecoration: "none" }}>Ver perfil →</Link>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* TARJETA DEL CÓDIGO DE INVITACIÓN */}
