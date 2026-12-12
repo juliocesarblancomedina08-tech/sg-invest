@@ -7,11 +7,8 @@ import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
 import SkeletonLoader from "../components/SkeletonLoader";
 
-const myBadges = [
-  { id: "1", name: "Pro Trader", color: "#FFD700", icon: "👑" },
-  { id: "2", name: "Racha", color: "#C0C0C0", icon: "🔥" },
-  { id: "3", name: "Bots", color: "#CD7F32", icon: "🤖" },
-];
+// Arreglo vacío porque el usuario acaba de empezar
+const myBadges: { id: string; name: string; color: string; icon: string }[] = [];
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -25,7 +22,7 @@ export default function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
-  const [equippedBadge, setEquippedBadge] = useState<string | null>("1"); 
+  const [equippedBadge, setEquippedBadge] = useState<string | null>(null); 
 
   useEffect(() => {
     let active = true;
@@ -41,7 +38,6 @@ export default function ProfilePage() {
       setAvatarUrl(user.user_metadata?.avatar_url || "");
       setUserId(user.id);
 
-      // Generar ID único
       let publicId = user.user_metadata?.public_id;
       if (!publicId) {
         const randomStr = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -52,9 +48,9 @@ export default function ProfilePage() {
       }
       setCustomId(publicId);
 
-      // Leer insignia equipada desde localStorage
+      // Al no haber insignias, el localStorage se limpia o se ignora
       const savedBadge = localStorage.getItem("sg-equipped-badge");
-      if (savedBadge) {
+      if (savedBadge && myBadges.find(b => b.id === savedBadge)) {
         setEquippedBadge(savedBadge);
       }
 
@@ -78,7 +74,7 @@ export default function ProfilePage() {
 
   const handleEquipBadge = (id: string) => {
     setEquippedBadge(id);
-    localStorage.setItem("sg-equipped-badge", id); // Guardar para el Dashboard
+    localStorage.setItem("sg-equipped-badge", id); 
     setMessage("Insignia equipada en tu perfil.");
     setTimeout(() => setMessage(""), 3000);
   };
@@ -99,7 +95,6 @@ export default function ProfilePage() {
   return (
     <main style={{ minHeight: "100vh", padding: "25px 18px 40px", background: isDark ? "radial-gradient(ellipse at 80% 0%, rgba(35,95,180,0.16), transparent 40%), linear-gradient(145deg, #101722, #151F2D)" : "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff)", color: isDark ? "#E8EEF8" : "#102d5c", fontFamily: "Arial, sans-serif" }}>
       
-      {/* ANIMACIONES CSS */}
       <style>{`
         @keyframes badgePulse {
           0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.4); transform: scale(1); }
@@ -127,7 +122,6 @@ export default function ProfilePage() {
           <p style={{ color: isDark ? "#A9B8CC" : "#526d94", fontSize: 14, margin: "6px 0 0" }}>Administra tu información e insignias.</p>
         </header>
 
-        {/* TARJETA PRINCIPAL */}
         <div style={{ position: "relative", borderRadius: 27, padding: "40px 25px 35px", overflow: "hidden", color: "#ffffff", textAlign: "center", background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)", border: isDark ? "2px solid #34445B" : "2px solid rgba(105,205,255,0.7)", boxShadow: "0 17px 35px rgba(12,76,174,0.35)" }}>
           <div style={{ position: "relative", zIndex: 1 }}>
             <div style={{ width: 105, height: 105, borderRadius: "50%", background: "linear-gradient(135deg, #FFFFFF, #EAF3FF)", color: "#0751d8", display: "grid", placeItems: "center", fontSize: 42, fontWeight: 900, margin: "0 auto 18px", border: "3px solid #FFFFFF", overflow: "hidden" }}>
@@ -141,7 +135,6 @@ export default function ProfilePage() {
               <button onClick={copyId} style={{ background: "#168aff", border: "none", borderRadius: 8, padding: "4px 8px", color: "#fff", fontSize: 10, fontWeight: 900, cursor: "pointer" }}>COPIAR</button>
             </div>
 
-            {/* INSIGNIA EQUIPADA CON EFECTO DE PULSO */}
             {equippedData && (
               <div style={{ 
                 display: "inline-flex", alignItems: "center", gap: 6, 
@@ -161,33 +154,45 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* SECCIÓN DE INSIGNIAS */}
+        {/* SECCIÓN DE INSIGNIAS VACÍA */}
         <div style={cardStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 10px 0" }}>Mis Insignias</h3>
-          <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 12, marginBottom: 15 }}>Toca una insignia para equiparla.</p>
           
-          <div style={{ display: "flex", gap: 15, overflowX: "auto", paddingBottom: 10 }}>
-            {myBadges.map((badge) => (
-              <div 
-                key={badge.id} 
-                onClick={() => handleEquipBadge(badge.id)}
-                className="badge-item"
-                style={{ 
-                  flexShrink: 0, width: 100, padding: 15, borderRadius: 20, cursor: "pointer",
-                  background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
-                  border: equippedBadge === badge.id ? "2px solid #168aff" : (isDark ? "1px solid #303D50" : "1px solid #E2E8F0"),
-                  textAlign: "center",
-                  boxShadow: equippedBadge === badge.id ? "0 0 15px rgba(22,138,255,0.2)" : "none"
-                }}
-              >
-                <div style={{ fontSize: 32, marginBottom: 8 }}>{badge.icon}</div>
-                <span style={{ fontSize: 11, fontWeight: 800, color: isDark ? "#E8EEF8" : "#102d5c" }}>{badge.name}</span>
+          {myBadges.length === 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "30px 20px", textAlign: "center" }}>
+              <div style={{ width: 70, height: 70, borderRadius: "50%", background: isDark ? "rgba(255, 215, 0, 0.05)" : "#FFFBEB", display: "grid", placeItems: "center", marginBottom: 15, border: isDark ? "1px dashed #4D3E1D" : "1px dashed #FDE68A" }}>
+                <svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#FFD76A" : "#D97706"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
               </div>
-            ))}
-          </div>
+              <h4 style={{ margin: "0 0 6px 0", fontSize: 16, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>Sin insignias aún</h4>
+              <p style={{ margin: 0, color: isDark ? "#A9B8CC" : "#64748b", fontSize: 13, lineHeight: 1.5, maxWidth: 260 }}>
+                Aún no has desbloqueado ninguna insignia. Completa logros en la sección de recompensas para conseguirlas.
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: 15, overflowX: "auto", paddingBottom: 10 }}>
+              {myBadges.map((badge) => (
+                <div 
+                  key={badge.id} 
+                  onClick={() => handleEquipBadge(badge.id)}
+                  className="badge-item"
+                  style={{ 
+                    flexShrink: 0, width: 100, padding: 15, borderRadius: 20, cursor: "pointer",
+                    background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
+                    border: equippedBadge === badge.id ? "2px solid #168aff" : (isDark ? "1px solid #303D50" : "1px solid #E2E8F0"),
+                    textAlign: "center",
+                    boxShadow: equippedBadge === badge.id ? "0 0 15px rgba(22,138,255,0.2)" : "none"
+                  }}
+                >
+                  <div style={{ fontSize: 32, marginBottom: 8 }}>{badge.icon}</div>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: isDark ? "#E8EEF8" : "#102d5c" }}>{badge.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* INFORMACIÓN DE LA CUENTA */}
         <div style={cardStyle}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 20px 0" }}>Información de la cuenta</h3>
           <div style={{ marginBottom: 15 }}>
@@ -207,4 +212,4 @@ export default function ProfilePage() {
       </div>
     </main>
   );
-    }
+                  }
