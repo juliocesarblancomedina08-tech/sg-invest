@@ -55,18 +55,24 @@ function jsonError(message: string, status: number) {
 
 function isAuthorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
+
   if (!secret) return false;
 
   const provided =
     request.headers.get("x-cron-secret") ||
-    request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+    request.headers
+      .get("authorization")
+      ?.replace(/^Bearer\s+/i, "");
 
   if (!provided) return false;
 
   const a = Buffer.from(secret);
   const b = Buffer.from(provided);
 
-  return a.length === b.length && timingSafeEqual(a, b);
+  return (
+    a.length === b.length &&
+    timingSafeEqual(a, b)
+  );
 }
 
 async function rpc<T>(
@@ -76,7 +82,9 @@ async function rpc<T>(
 ): Promise<T> {
   const response = await fetch(rpcUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({
       jsonrpc: "2.0",
       id: 1,
@@ -99,8 +107,13 @@ async function rpc<T>(
     );
   }
 
-  if (data.result === undefined || data.result === null) {
-    throw new Error(`Respuesta vacía del RPC: ${method}`);
+  if (
+    data.result === undefined ||
+    data.result === null
+  ) {
+    throw new Error(
+      `Respuesta vacía del RPC: ${method}`
+    );
   }
 
   return data.result;
@@ -111,7 +124,9 @@ function toHexBlock(block: bigint): string {
 }
 
 function formatTokenAmount(value: bigint): string {
-  const divisor = BigInt(10) ** BigInt(TOKEN_DECIMALS);
+  const divisor =
+    BigInt(10) ** BigInt(TOKEN_DECIMALS);
+
   const whole = value / divisor;
   const fraction = value % divisor;
 
@@ -133,8 +148,10 @@ async function processRequest(request: NextRequest) {
   }
 
   const rpcUrl = process.env.BSC_RPC_URL;
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!rpcUrl || !supabaseUrl || !serviceKey) {
     return jsonError(
@@ -143,13 +160,43 @@ async function processRequest(request: NextRequest) {
     );
   }
 
-  const supabase = createClient(supabaseUrl, serviceKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
+  const supabase = createClient(
+    supabaseUrl,
+    serviceKey,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    }
+  );
 
+  // Expirar automáticamente las reservas vencidas.
+  const expirationTime = new Date().toISOString();
+
+  const {
+    data: expiredReservations,
+    error: expirationError,
+  } = await supabase
+    .from("sg_deposit_requests")
+    .update({
+      status: "expired",
+      updated_at: expirationTime,
+    })
+    .eq("status", "pending")
+    .lte("expires_at", expirationTime)
+    .select("id");
+
+  if (expirationError) {
+    throw new Error(
+      `Error expirando reservas: ${expirationError.message}`
+    );
+  }
+
+  const expiredCount =
+    expiredReservations?.length ?? 0;
+
+  // Comprobar que el RPC pertenece a BNB Smart Chain.
   const chainId = await rpc<string>(
     rpcUrl,
     "eth_chainId",
@@ -157,9 +204,12 @@ async function processRequest(request: NextRequest) {
   );
 
   if (BigInt(chainId) !== BigInt(CHAIN_ID)) {
-    throw new Error("El RPC no pertenece a BNB Smart Chain");
+    throw new Error(
+      "El RPC no pertenece a BNB Smart Chain"
+    );
   }
 
+  // Obtener último bloque disponible.
   const latestHex = await rpc<string>(
     rpcUrl,
     "eth_blockNumber",
@@ -168,16 +218,21 @@ async function processRequest(request: NextRequest) {
 
   const latestBlock = BigInt(latestHex);
 
-  if (latestBlock < BigInt(MIN_CONFIRMATIONS - 1)) {
+  if (
+    latestBlock <
+    BigInt(MIN_CONFIRMATIONS - 1)
+  ) {
     return NextResponse.json({
       success: true,
       message: "Esperando bloques suficientes",
+      expiredReservations: expiredCount,
     });
   }
 
   const safeBlock =
     latestBlock - BigInt(MIN_CONFIRMATIONS - 1);
 
+  // Leer cursor de escaneo.
   const { data: state, error: stateError } =
     await supabase
       .from("sg_chain_scan_state")
@@ -186,17 +241,27 @@ async function processRequest(request: NextRequest) {
       .maybeSingle();
 
   if (stateError) {
-    throw new Error(`Error leyendo cursor: ${stateError.message}`);
+    throw new Error(
+      `Error leyendo cursor: ${stateError.message}`
+    );
   }
 
   if (!state) {
-    throw new Error("No existe el cursor de BSC en Supabase");
+    throw new Error(
+      "No existe el cursor de BSC en Supabase"
+    );
   }
 
-  const lastScanned = BigInt(state.last_scanned_block);
+  const lastScanned = BigInt(
+    state.last_scanned_block
+  );
 
+  // Primera inicialización: no escanear historial.
   if (lastScanned === BigInt(0)) {
-    const { data: initialized, error } = await supabase
+    const {
+      data: initialized,
+      error,
+    } = await supabase
       .from("sg_chain_scan_state")
       .update({
         last_scanned_block: safeBlock.toString(),
@@ -208,63 +273,83 @@ async function processRequest(request: NextRequest) {
       .maybeSingle();
 
     if (error) {
-      throw new Error(`Error guardando bloque inicial: ${error.message}`);
+      throw new Error(
+        `Error guardando bloque inicial: ${error.message}`
+      );
     }
 
     if (!initialized) {
-      throw new Error("Otro proceso inicializó el cursor. Reintenta.");
+      throw new Error(
+        "Otro proceso inicializó el cursor. Reintenta."
+      );
     }
 
     return NextResponse.json({
       success: true,
       initialized: true,
       referenceBlock: safeBlock.toString(),
-      message: "Referencia inicial establecida. No se escaneó historial.",
+      expiredReservations: expiredCount,
+      message:
+        "Referencia inicial establecida. No se escaneó historial.",
     });
   }
 
+  // No hay bloques nuevos.
   if (safeBlock <= lastScanned) {
     return NextResponse.json({
       success: true,
       message: "No hay bloques nuevos para revisar",
       lastScannedBlock: lastScanned.toString(),
+      expiredReservations: expiredCount,
     });
   }
 
-  if (safeBlock - lastScanned > BigInt(10000)) {
+  if (
+    safeBlock - lastScanned >
+    BigInt(10000)
+  ) {
     throw new Error(
       "El monitor está demasiado atrasado. Requiere revisión antes de continuar."
     );
   }
 
-  let currentBlock = lastScanned + BigInt(1);
+  let currentBlock =
+    lastScanned + BigInt(1);
+
   let processedLogs = 0;
   let creditedLogs = 0;
   let reviewLogs = 0;
   let detectedLogs = 0;
   let unmatchedLogs = 0;
 
-  const timestampCache = new Map<string, string>();
+  const timestampCache =
+    new Map<string, string>();
 
+  // Escanear bloques por lotes.
   while (currentBlock <= safeBlock) {
     const endBlock =
-      currentBlock + BigInt(BLOCK_BATCH_SIZE - 1) > safeBlock
+      currentBlock +
+        BigInt(BLOCK_BATCH_SIZE - 1) >
+      safeBlock
         ? safeBlock
-        : currentBlock + BigInt(BLOCK_BATCH_SIZE - 1);
+        : currentBlock +
+          BigInt(BLOCK_BATCH_SIZE - 1);
 
     const logs = await rpc<RpcLog[]>(
       rpcUrl,
       "eth_getLogs",
-      [{
-        fromBlock: toHexBlock(currentBlock),
-        toBlock: toHexBlock(endBlock),
-        address: USDT_CONTRACT,
-        topics: [
-          TRANSFER_TOPIC,
-          null,
-          RECIPIENT_TOPIC,
-        ],
-      }]
+      [
+        {
+          fromBlock: toHexBlock(currentBlock),
+          toBlock: toHexBlock(endBlock),
+          address: USDT_CONTRACT,
+          topics: [
+            TRANSFER_TOPIC,
+            null,
+            RECIPIENT_TOPIC,
+          ],
+        },
+      ]
     );
 
     for (const log of logs) {
@@ -275,32 +360,46 @@ async function processRequest(request: NextRequest) {
       }
 
       if (
-        log.address.toLowerCase() !== USDT_CONTRACT ||
+        log.address.toLowerCase() !==
+          USDT_CONTRACT ||
         log.topics.length < 3 ||
-        log.topics[2].toLowerCase() !== RECIPIENT_TOPIC
+        log.topics[2].toLowerCase() !==
+          RECIPIENT_TOPIC
       ) {
         continue;
       }
 
       if (
-        !/^0x[a-f0-9]{64}$/i.test(log.transactionHash) ||
+        !/^0x[a-f0-9]{64}$/i.test(
+          log.transactionHash
+        ) ||
         !/^0x[a-f0-9]{64}$/i.test(log.data)
       ) {
-        throw new Error("Evento blockchain inválido");
+        throw new Error(
+          "Evento blockchain inválido"
+        );
       }
 
-      const blockNumber = BigInt(log.blockNumber);
+      const blockNumber =
+        BigInt(log.blockNumber);
+
       const logIndex = BigInt(log.logIndex);
 
       if (
         blockNumber < currentBlock ||
         blockNumber > endBlock
       ) {
-        throw new Error("Bloque de evento fuera del rango");
+        throw new Error(
+          "Bloque de evento fuera del rango"
+        );
       }
 
-      const blockKey = blockNumber.toString();
-      let blockTimestamp = timestampCache.get(blockKey);
+      // Obtener fecha del bloque.
+      const blockKey =
+        blockNumber.toString();
+
+      let blockTimestamp =
+        timestampCache.get(blockKey);
 
       if (!blockTimestamp) {
         const block = await rpc<RpcBlock>(
@@ -309,14 +408,23 @@ async function processRequest(request: NextRequest) {
           [toHexBlock(blockNumber), false]
         );
 
-        const seconds = Number(BigInt(block.timestamp));
+        const seconds =
+          Number(BigInt(block.timestamp));
 
         if (!Number.isSafeInteger(seconds)) {
-          throw new Error("Fecha del bloque inválida");
+          throw new Error(
+            "Fecha del bloque inválida"
+          );
         }
 
-        blockTimestamp = new Date(seconds * 1000).toISOString();
-        timestampCache.set(blockKey, blockTimestamp);
+        blockTimestamp = new Date(
+          seconds * 1000
+        ).toISOString();
+
+        timestampCache.set(
+          blockKey,
+          blockTimestamp
+        );
       }
 
       const rawAmount = BigInt(log.data);
@@ -325,26 +433,35 @@ async function processRequest(request: NextRequest) {
         continue;
       }
 
-      const amount = formatTokenAmount(rawAmount);
+      const amount =
+        formatTokenAmount(rawAmount);
 
       const confirmations = Number(
-        latestBlock - blockNumber + BigInt(1)
+        latestBlock -
+          blockNumber +
+          BigInt(1)
       );
 
-      const { data: result, error } = await supabase.rpc(
-        "sg_process_usdt_transfer",
-        {
-          p_transaction_hash: log.transactionHash.toLowerCase(),
-          p_log_index: logIndex.toString(),
-          p_token_contract: USDT_CONTRACT,
-          p_receiving_address: RECEIVING_ADDRESS,
-          p_amount: amount,
-          p_chain_id: CHAIN_ID,
-          p_block_number: blockNumber.toString(),
-          p_block_timestamp: blockTimestamp,
-          p_confirmations: confirmations,
-        }
-      );
+      // Procesar transferencia mediante SQL seguro.
+      const { data: result, error } =
+        await supabase.rpc(
+          "sg_process_usdt_transfer",
+          {
+            p_transaction_hash:
+              log.transactionHash.toLowerCase(),
+            p_log_index: logIndex.toString(),
+            p_token_contract: USDT_CONTRACT,
+            p_receiving_address:
+              RECEIVING_ADDRESS,
+            p_amount: amount,
+            p_chain_id: CHAIN_ID,
+            p_block_number:
+              blockNumber.toString(),
+            p_block_timestamp:
+              blockTimestamp,
+            p_confirmations: confirmations,
+          }
+        );
 
       if (error) {
         throw new Error(
@@ -356,30 +473,48 @@ async function processRequest(request: NextRequest) {
 
       if (result?.status === "credited") {
         creditedLogs++;
-      } else if (result?.status === "review") {
+      } else if (
+        result?.status === "review"
+      ) {
         reviewLogs++;
-      } else if (result?.status === "detected") {
+      } else if (
+        result?.status === "detected"
+      ) {
         detectedLogs++;
-      } else if (result?.status === "unmatched") {
+      } else if (
+        result?.status === "unmatched"
+      ) {
         unmatchedLogs++;
       }
     }
 
-    const expectedCursor = (currentBlock - BigInt(1)).toString();
+    // Actualizar cursor con control de concurrencia.
+    const expectedCursor = (
+      currentBlock - BigInt(1)
+    ).toString();
 
-    const { data: updated, error: updateError } = await supabase
+    const {
+      data: updated,
+      error: updateError,
+    } = await supabase
       .from("sg_chain_scan_state")
       .update({
-        last_scanned_block: endBlock.toString(),
+        last_scanned_block:
+          endBlock.toString(),
         updated_at: new Date().toISOString(),
       })
       .eq("chain_id", CHAIN_ID)
-      .eq("last_scanned_block", expectedCursor)
+      .eq(
+        "last_scanned_block",
+        expectedCursor
+      )
       .select("last_scanned_block")
       .maybeSingle();
 
     if (updateError) {
-      throw new Error(`Error actualizando cursor: ${updateError.message}`);
+      throw new Error(
+        `Error actualizando cursor: ${updateError.message}`
+      );
     }
 
     if (!updated) {
@@ -388,7 +523,8 @@ async function processRequest(request: NextRequest) {
       );
     }
 
-    currentBlock = endBlock + BigInt(1);
+    currentBlock =
+      endBlock + BigInt(1);
   }
 
   return NextResponse.json({
@@ -400,14 +536,20 @@ async function processRequest(request: NextRequest) {
     reviewLogs,
     detectedLogs,
     unmatchedLogs,
+    expiredReservations: expiredCount,
   });
 }
 
-export async function GET(request: NextRequest) {
+export async function GET(
+  request: NextRequest
+) {
   try {
     return await processRequest(request);
   } catch (error) {
-    console.error("SG INVEST USDT monitor:", error);
+    console.error(
+      "SG INVEST USDT monitor:",
+      error
+    );
 
     return jsonError(
       error instanceof Error
@@ -418,6 +560,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(
+  request: NextRequest
+) {
   return GET(request);
 }
