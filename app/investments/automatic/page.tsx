@@ -20,10 +20,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PERIOD_DAYS = 30;
 
 function formatSC(value: number) {
-  return Number(value || 0).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
-  });
+  return Number(value || 0).toFixed(9);
 }
 
 function getRate(amount: number) {
@@ -36,14 +33,46 @@ function getRate(amount: number) {
   return 0;
 }
 
-function getProgress(startedAt: string) {
-  const elapsed = Date.now() - new Date(startedAt).getTime();
-  return Math.min(Math.max(elapsed / (PERIOD_DAYS * DAY_MS), 0), 1);
+function getProgress(
+  startedAt: string,
+  endsAt: string | undefined,
+  currentTime: number
+) {
+  const start = new Date(startedAt).getTime();
+  const end = endsAt
+    ? new Date(endsAt).getTime()
+    : start + PERIOD_DAYS * DAY_MS;
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    return 0;
+  }
+
+  return Math.min(Math.max((currentTime - start) / (end - start), 0), 1);
 }
 
-function getProfit(investment: Investment) {
-  const progress = getProgress(investment.started_at);
-  return investment.principal * (investment.rate / 100) * progress;
+function getInvestmentValue(
+  investment: Investment,
+  currentTime: number
+) {
+  const principal = Math.max(Number(investment.principal) || 0, 0);
+  const rate = Math.max(Number(investment.rate) || 0, 0);
+
+  const progress = getProgress(
+    investment.started_at,
+    investment.ends_at,
+    currentTime
+  );
+
+  const maximumProfit = principal * (rate / 100);
+  const accumulatedProfit = maximumProfit * progress;
+
+  return {
+    principal,
+    progress,
+    accumulatedProfit: Math.min(accumulatedProfit, maximumProfit),
+    total: principal + Math.min(accumulatedProfit, maximumProfit),
+    maximum: principal + maximumProfit,
+  };
 }
 
 export default function AutomaticInvestmentPage() {
@@ -59,6 +88,15 @@ export default function AutomaticInvestmentPage() {
   const [showInvestForm, setShowInvestForm] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   async function loadData() {
     setLoading(true);
@@ -172,15 +210,11 @@ export default function AutomaticInvestmentPage() {
   const estimatedProfit = selectedAmount * (selectedRate / 100);
   const estimatedTotal = selectedAmount + estimatedProfit;
 
-  const totalInvested = useMemo(
-    () =>
-      investments.reduce(
-        (total, investment) =>
-          total + Number(investment.principal || 0),
-        0
-      ),
-    [investments]
-  );
+  const totalInvested = useMemo(() => {
+    return investments.reduce((total, investment) => {
+      return total + getInvestmentValue(investment, now).total;
+    }, 0);
+  }, [investments, now]);
 
   async function handleInvest() {
     setMessage("");
@@ -356,23 +390,27 @@ export default function AutomaticInvestmentPage() {
             >
               CAPITAL INVERTIDO
             </span>
+
             <div
               style={{
                 fontSize: "clamp(28px, 5vw, 36px)",
                 fontWeight: 900,
                 margin: "10px 0 5px 0",
+                fontVariantNumeric: "tabular-nums",
+                overflowWrap: "anywhere",
               }}
             >
               {loading ? "..." : formatSC(totalInvested)}{" "}
               <span style={{ fontSize: 18 }}>SC</span>
             </div>
+
             <span
               style={{
                 color: isDark ? "#A9B8CC" : "#64748b",
                 fontSize: 12,
               }}
             >
-              Capital registrado en inversiones activas
+              Capital más ganancia acumulada estimada
             </span>
           </div>
 
@@ -860,8 +898,9 @@ export default function AutomaticInvestmentPage() {
           ) : (
             <div style={{ display: "grid", gap: 15 }}>
               {investments.map((investment) => {
-                const progress = getProgress(investment.started_at);
-                const principal = Number(investment.principal);
+                const value = getInvestmentValue(investment, now);
+                const principal = value.principal;
+                const progress = value.progress;
 
                 return (
                   <div
@@ -892,16 +931,18 @@ export default function AutomaticInvestmentPage() {
                             letterSpacing: 1,
                           }}
                         >
-                          CAPITAL REGISTRADO
+                          CAPITAL + GANANCIA ESTIMADA
                         </span>
                         <h3
                           style={{
                             margin: "4px 0 0 0",
                             fontSize: 20,
                             fontWeight: 900,
+                            fontVariantNumeric: "tabular-nums",
+                            overflowWrap: "anywhere",
                           }}
                         >
-                          {formatSC(principal)} SC
+                          {formatSC(value.total)} SC
                         </h3>
                       </div>
                       <span
@@ -925,9 +966,25 @@ export default function AutomaticInvestmentPage() {
                         display: "grid",
                         gridTemplateColumns: "1fr 1fr",
                         gap: 10,
-                        marginBottom: 20,
+                        marginBottom: 15,
                       }}
                     >
+                      <div>
+                        <span
+                          style={{
+                            display: "block",
+                            fontSize: 11,
+                            color: isDark ? "#A9B8CC" : "#64748b",
+                            marginBottom: 4,
+                          }}
+                        >
+                          Capital inicial
+                        </span>
+                        <strong style={{ fontSize: 13 }}>
+                          {formatSC(principal)} SC
+                        </strong>
+                      </div>
+
                       <div>
                         <span
                           style={{
@@ -953,9 +1010,29 @@ export default function AutomaticInvestmentPage() {
                             marginBottom: 4,
                           }}
                         >
-                          Plazo
+                          Ganancia estimada acumulada
                         </span>
-                        <strong style={{ fontSize: 13 }}>30 días</strong>
+                        <strong
+                          style={{ fontSize: 13, color: "#10B981" }}
+                        >
+                          +{formatSC(value.accumulatedProfit)} SC
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span
+                          style={{
+                            display: "block",
+                            fontSize: 11,
+                            color: isDark ? "#A9B8CC" : "#64748b",
+                            marginBottom: 4,
+                          }}
+                        >
+                          Límite teórico
+                        </span>
+                        <strong style={{ fontSize: 13 }}>
+                          {formatSC(value.maximum)} SC
+                        </strong>
                       </div>
                     </div>
 
@@ -1003,19 +1080,23 @@ export default function AutomaticInvestmentPage() {
                       {new Date(investment.started_at).toLocaleDateString()}
                     </span>
 
-                    {investment.ends_at && (
-                      <span
-                        style={{
-                          display: "block",
-                          marginTop: 5,
-                          fontSize: 11,
-                          color: isDark ? "#64748b" : "#94a3b8",
-                        }}
-                      >
-                        Finalización:{" "}
-                        {new Date(investment.ends_at).toLocaleDateString()}
-                      </span>
-                    )}
+                    <span
+                      style={{
+                        display: "block",
+                        marginTop: 5,
+                        fontSize: 11,
+                        color: isDark ? "#64748b" : "#94a3b8",
+                      }}
+                    >
+                      Finalización:{" "}
+                      {new Date(
+                        investment.ends_at ||
+                          new Date(
+                            new Date(investment.started_at).getTime() +
+                              PERIOD_DAYS * DAY_MS
+                          ).toISOString()
+                      ).toLocaleDateString()}
+                    </span>
                   </div>
                 );
               })}
@@ -1125,10 +1206,11 @@ export default function AutomaticInvestmentPage() {
               lineHeight: 1.6,
             }}
           >
-            La confirmación descuenta crédito de la billetera automática y
-            registra una inversión activa durante 30 días. Los porcentajes
-            configurados no constituyen rendimientos garantizados. Esta
-            operación no acredita ganancias ni habilita retiros.
+            El contador muestra una estimación matemática del capital más
+            el rendimiento configurado. No representa dinero acreditado ni
+            garantiza un pago. La confirmación descuenta crédito de la
+            billetera automática. Los retiros y la liquidación de ganancias
+            requieren un proceso independiente y verificado.
           </p>
         </div>
       </div>
