@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-// CORREGIDO: Dos puntos para llegar a app/theme-provider
 import { useTheme } from "../../theme-provider";
 import { useRouter } from "next/navigation";
-// CORREGIDO: Dos puntos para llegar a app/lib/supabase
-import { supabase } from "../../lib/supabase";
-// CORREGIDO: Dos puntos para llegar a app/components/SkeletonLoader
+// CORREGIDO: Tres niveles porque 'lib' está en la raíz, no dentro de 'app'
+import { supabase } from "../../../lib/supabase";
 import SkeletonLoader from "../../components/SkeletonLoader";
 
 export default function PublicProfilePage({ params }: { params: { id: string } }) {
@@ -120,4 +118,4 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
       </div>
     </main>
   );
-            }
+        }
