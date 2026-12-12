@@ -21,7 +21,9 @@ async function getBitcoinPrice(): Promise<number> {
         return price;
       }
     }
-  } catch {}
+  } catch {
+    // Continúa con Coinbase.
+  }
 
   // Alternativa: Coinbase BTC-USDT
   const response = await fetch(
@@ -44,7 +46,7 @@ async function getBitcoinPrice(): Promise<number> {
 }
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.TRADING_CRON_SECRET;
   const authorization = request.headers.get("authorization");
 
   if (!secret || authorization !== `Bearer ${secret}`) {
