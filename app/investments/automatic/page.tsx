@@ -14,10 +14,15 @@ type Investment = {
   started_at: string;
   ends_at?: string;
   status: string;
+  profit_withdrawn?: number;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PERIOD_DAYS = 30;
+
+function roundSC(value: number) {
+  return Math.round((Number(value || 0) + Number.EPSILON) * 1e9) / 1e9;
+}
 
 function formatSC(value: number) {
   return Number(value || 0).toFixed(9);
@@ -80,13 +85,28 @@ function getInvestmentValue(
   );
 
   const maximumProfit = principal * (rate / 100);
-  const accumulatedProfit = maximumProfit * progress;
+
+  // El cálculo coincide con el redondeo de 9 decimales del servidor.
+  const accumulatedProfit = roundSC(
+    Math.min(maximumProfit * progress, maximumProfit)
+  );
+
+  const alreadyWithdrawn = Math.max(
+    Number(investment.profit_withdrawn) || 0,
+    0
+  );
+
+  const pendingProfit = roundSC(
+    Math.max(accumulatedProfit - alreadyWithdrawn, 0)
+  );
 
   return {
     principal,
     progress,
-    accumulatedProfit: Math.min(accumulatedProfit, maximumProfit),
-    total: principal + Math.min(accumulatedProfit, maximumProfit),
+    accumulatedProfit,
+    alreadyWithdrawn,
+    pendingProfit,
+    total: principal + pendingProfit,
     maximum: principal + maximumProfit,
   };
 }
@@ -102,6 +122,7 @@ export default function AutomaticInvestmentPage() {
   const [loading, setLoading] = useState(true);
   const [investing, setInvesting] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const [selectedWithdrawalId, setSelectedWithdrawalId] = useState<string | null>(null);
   const [showInvestForm, setShowInvestForm] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -140,7 +161,9 @@ export default function AutomaticInvestmentPage() {
 
         supabase
           .from("sg_automatic_investments")
-          .select("id, principal, rate, started_at, ends_at, status")
+          .select(
+            "id, principal, rate, started_at, ends_at, status, profit_withdrawn"
+          )
           .eq("user_id", user.id)
           .eq("status", "active")
           .order("started_at", { ascending: false }),
@@ -192,7 +215,9 @@ export default function AutomaticInvestmentPage() {
 
         supabase
           .from("sg_automatic_investments")
-          .select("id, principal, rate, started_at, ends_at, status")
+          .select(
+            "id, principal, rate, started_at, ends_at, status, profit_withdrawn"
+          )
           .eq("user_id", user.id)
           .eq("status", "active")
           .order("started_at", { ascending: false }),
@@ -229,7 +254,8 @@ export default function AutomaticInvestmentPage() {
 
   const totalInvested = useMemo(() => {
     return investments.reduce((total, investment) => {
-      return total + getInvestmentValue(investment, now).total;
+      const value = getInvestmentValue(investment, now);
+      return total + value.total;
     }, 0);
   }, [investments, now]);
 
@@ -254,9 +280,7 @@ export default function AutomaticInvestmentPage() {
     }
 
     if (selectedAmount > balance) {
-      setError(
-        "No tienes suficiente crédito en la billetera automática."
-      );
+      setError("No tienes suficiente crédito en la billetera automática.");
       return;
     }
 
@@ -290,34 +314,40 @@ export default function AutomaticInvestmentPage() {
       await loadData();
     } catch (err: any) {
       setError(
-        err?.message ||
-          "Ocurrió un error al confirmar la inversión."
+        err?.message || "Ocurrió un error al confirmar la inversión."
       );
     } finally {
       setInvesting(false);
     }
   }
 
-  async function handleWithdraw(investment: Investment) {
+  function openWithdrawalSummary(investment: Investment) {
+    setMessage("");
+    setError("");
+
+    setSelectedWithdrawalId((current) =>
+      current === investment.id ? null : investment.id
+    );
+  }
+
+  async function confirmWithdraw(investment: Investment) {
     setMessage("");
     setError("");
 
     if (withdrawingId) return;
 
-    if (!isMatured(investment, Date.now())) {
-      setError(
-        "Esta inversión todavía está congelada. Debes esperar a que se cumplan los 30 días."
-      );
+    const value = getInvestmentValue(investment, Date.now());
+    const matured = isMatured(investment, Date.now());
+
+    if (value.pendingProfit <= 0 && !matured) {
+      setError("Todavía no tienes ganancias disponibles para retirar.");
       return;
     }
 
-    const confirmed = window.confirm(
-      `¿Confirmas devolver ${formatSC(
-        Number(investment.principal)
-      )} SC a tu billetera automática? Solo se devolverá el capital inicial.`
-    );
-
-    if (!confirmed) return;
+    if (value.pendingProfit <= 0 && matured && value.principal <= 0) {
+      setError("No tienes cantidades disponibles para retirar.");
+      return;
+    }
 
     setWithdrawingId(investment.id);
 
@@ -334,22 +364,34 @@ export default function AutomaticInvestmentPage() {
       }
 
       if (!data || data.success !== true) {
-        throw new Error(
-          "No se pudo completar el retiro de esta inversión."
-        );
+        throw new Error("No se pudo completar el retiro.");
       }
 
-      setMessage(
-        `Retiro completado. Se devolvieron ${formatSC(
-          Number(data.amount)
-        )} SC a tu billetera automática.`
-      );
+      const profit = Number(data.profit_withdrawn || 0);
+      const principal = Number(data.principal_returned || 0);
+      const total = Number(data.total_credited || profit + principal);
+
+      let confirmationMessage = `Retiro completado. Se acreditaron ${formatSC(
+        total
+      )} SC en tu billetera automática.`;
+
+      if (principal > 0) {
+        confirmationMessage += ` Incluye ${formatSC(
+          principal
+        )} SC de capital devuelto.`;
+      } else {
+        confirmationMessage += ` Ganancias retiradas: ${formatSC(
+          profit
+        )} SC. Tu capital continúa congelado.`;
+      }
+
+      setMessage(confirmationMessage);
+      setSelectedWithdrawalId(null);
 
       await loadData();
     } catch (err: any) {
       setError(
-        err?.message ||
-          "Ocurrió un error al retirar el capital."
+        err?.message || "Ocurrió un error al retirar las cantidades disponibles."
       );
     } finally {
       setWithdrawingId(null);
@@ -459,7 +501,7 @@ export default function AutomaticInvestmentPage() {
                 letterSpacing: 1,
               }}
             >
-              CAPITAL INVERTIDO
+              CAPITAL + GANANCIA PENDIENTE
             </span>
 
             <div
@@ -476,7 +518,7 @@ export default function AutomaticInvestmentPage() {
             </div>
 
             <span style={{ color: mutedColor, fontSize: 12 }}>
-              Capital más ganancia acumulada estimada
+              Capital invertido más ganancias pendientes de retiro
             </span>
           </div>
 
@@ -789,9 +831,8 @@ export default function AutomaticInvestmentPage() {
               }}
             >
               El importe confirmado se descontará de tu billetera automática.
-              Los porcentajes son condiciones configuradas y no constituyen
-              rendimientos garantizados. No se acreditan ganancias con esta
-              operación.
+              Las ganancias se calculan según el porcentaje configurado y el
+              tiempo transcurrido. El retiro se procesa desde el servidor.
             </p>
           </div>
         )}
@@ -944,6 +985,7 @@ export default function AutomaticInvestmentPage() {
                 const matured = isMatured(investment, now);
                 const endTime = getEndTime(investment);
                 const withdrawing = withdrawingId === investment.id;
+                const summaryOpen = selectedWithdrawalId === investment.id;
 
                 return (
                   <div
@@ -975,7 +1017,7 @@ export default function AutomaticInvestmentPage() {
                             letterSpacing: 1,
                           }}
                         >
-                          CAPITAL + GANANCIA ESTIMADA
+                          CAPITAL + GANANCIA PENDIENTE
                         </span>
                         <h3
                           style={{
@@ -1058,7 +1100,7 @@ export default function AutomaticInvestmentPage() {
                             marginBottom: 4,
                           }}
                         >
-                          Ganancia estimada acumulada
+                          Ganancia acumulada
                         </span>
                         <strong style={{ fontSize: 13, color: "#10B981" }}>
                           +{formatSC(value.accumulatedProfit)} SC
@@ -1074,10 +1116,10 @@ export default function AutomaticInvestmentPage() {
                             marginBottom: 4,
                           }}
                         >
-                          Límite teórico
+                          Ganancias ya retiradas
                         </span>
                         <strong style={{ fontSize: 13 }}>
-                          {formatSC(value.maximum)} SC
+                          {formatSC(value.alreadyWithdrawn)} SC
                         </strong>
                       </div>
                     </div>
@@ -1140,92 +1182,278 @@ export default function AutomaticInvestmentPage() {
                         : "Fecha no disponible"}
                     </span>
 
-                    {matured ? (
-                      <div
+                    <div
+                      style={{
+                        marginTop: 18,
+                        padding: 13,
+                        borderRadius: 12,
+                        background: isDark
+                          ? "rgba(30,41,59,0.8)"
+                          : "#F1F5F9",
+                        border: isDark
+                          ? "1px solid #39485E"
+                          : "1px solid #CBD5E1",
+                      }}
+                    >
+                      <strong
                         style={{
-                          marginTop: 18,
-                          padding: 12,
-                          borderRadius: 12,
-                          background: isDark
-                            ? "rgba(16,185,129,0.10)"
-                            : "#ECFDF5",
-                          border: "1px solid rgba(16,185,129,0.3)",
+                          display: "block",
+                          color: isDark ? "#CBD5E1" : "#475569",
+                          fontSize: 12,
+                          textAlign: "center",
                         }}
                       >
-                        <p
+                        {matured
+                          ? "INVERSIÓN VENCIDA"
+                          : "CAPITAL CONGELADO"}
+                      </strong>
+
+                      <span
+                        style={{
+                          display: "block",
+                          marginTop: 5,
+                          color: mutedColor,
+                          fontSize: 11,
+                          textAlign: "center",
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {matured
+                          ? "Ya puedes retirar las ganancias pendientes y el capital inicial."
+                          : "Puedes retirar las ganancias disponibles. El capital original sigue congelado hasta cumplir 30 días."}
+                      </span>
+                    </div>
+
+                    <button
+                      onClick={() => openWithdrawalSummary(investment)}
+                      disabled={!!withdrawingId || loading}
+                      style={{
+                        width: "100%",
+                        marginTop: 14,
+                        padding: 15,
+                        borderRadius: 13,
+                        border: "none",
+                        background: withdrawing
+                          ? "#64748b"
+                          : "linear-gradient(135deg, #10B981, #047857)",
+                        color: "#fff",
+                        fontSize: 13,
+                        fontWeight: 900,
+                        cursor:
+                          withdrawingId || loading
+                            ? "not-allowed"
+                            : "pointer",
+                        opacity: withdrawingId || loading ? 0.7 : 1,
+                      }}
+                    >
+                      {withdrawing
+                        ? "PROCESANDO RETIRO..."
+                        : summaryOpen
+                          ? "CERRAR RESUMEN"
+                          : "↓ RETIRAR"}
+                    </button>
+
+                    {summaryOpen && (
+                      <div
+                        style={{
+                          marginTop: 15,
+                          padding: 17,
+                          borderRadius: 15,
+                          background: isDark ? "#111B29" : "#F8FAFC",
+                          border: isDark
+                            ? "1px solid #39485E"
+                            : "1px solid #CBD5E1",
+                        }}
+                      >
+                        <h3
                           style={{
-                            margin: "0 0 12px",
-                            color: isDark ? "#6EE7B7" : "#047857",
-                            fontSize: 12,
-                            fontWeight: 700,
-                            lineHeight: 1.5,
+                            margin: "0 0 15px",
+                            fontSize: 16,
+                            fontWeight: 900,
                           }}
                         >
-                          Tu inversión cumplió los 30 días. Ya puedes devolver
-                          el capital inicial a tu billetera automática.
+                          Resumen de retiro
+                        </h3>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            paddingBottom: 12,
+                            borderBottom: isDark
+                              ? "1px solid #303D50"
+                              : "1px solid #E2E8F0",
+                          }}
+                        >
+                          <span style={{ color: mutedColor, fontSize: 12 }}>
+                            Cantidad congelada
+                          </span>
+                          <strong style={{ fontSize: 13 }}>
+                            {matured ? "0.000000000" : formatSC(principal)} SC
+                          </strong>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            padding: "12px 0",
+                            borderBottom: isDark
+                              ? "1px solid #303D50"
+                              : "1px solid #E2E8F0",
+                          }}
+                        >
+                          <span style={{ color: mutedColor, fontSize: 12 }}>
+                            Ganancia acumulada
+                          </span>
+                          <strong style={{ fontSize: 13 }}>
+                            {formatSC(value.accumulatedProfit)} SC
+                          </strong>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            padding: "12px 0",
+                            borderBottom: isDark
+                              ? "1px solid #303D50"
+                              : "1px solid #E2E8F0",
+                          }}
+                        >
+                          <span style={{ color: mutedColor, fontSize: 12 }}>
+                            Ganancias ya retiradas
+                          </span>
+                          <strong style={{ fontSize: 13 }}>
+                            {formatSC(value.alreadyWithdrawn)} SC
+                          </strong>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            padding: "12px 0",
+                            borderBottom: isDark
+                              ? "1px solid #303D50"
+                              : "1px solid #E2E8F0",
+                          }}
+                        >
+                          <span style={{ color: mutedColor, fontSize: 12 }}>
+                            Cantidad retirable
+                          </span>
+                          <strong
+                            style={{
+                              fontSize: 14,
+                              color: "#10B981",
+                            }}
+                          >
+                            {formatSC(value.pendingProfit)} SC
+                          </strong>
+                        </div>
+
+                        {matured && (
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: 10,
+                              padding: "12px 0",
+                              borderBottom: isDark
+                                ? "1px solid #303D50"
+                                : "1px solid #E2E8F0",
+                            }}
+                          >
+                            <span style={{ color: mutedColor, fontSize: 12 }}>
+                              Capital que se devuelve
+                            </span>
+                            <strong style={{ fontSize: 13 }}>
+                              {formatSC(principal)} SC
+                            </strong>
+                          </div>
+                        )}
+
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 10,
+                            paddingTop: 14,
+                          }}
+                        >
+                          <strong style={{ fontSize: 13 }}>
+                            Total que recibirás
+                          </strong>
+                          <strong
+                            style={{
+                              color: "#10B981",
+                              fontSize: 17,
+                              fontVariantNumeric: "tabular-nums",
+                            }}
+                          >
+                            {formatSC(
+                              value.pendingProfit +
+                                (matured ? principal : 0)
+                            )}{" "}
+                            SC
+                          </strong>
+                        </div>
+
+                        <p
+                          style={{
+                            color: mutedColor,
+                            fontSize: 11,
+                            lineHeight: 1.5,
+                            margin: "13px 0",
+                          }}
+                        >
+                          {matured
+                            ? "La inversión cumplió los 30 días. Al confirmar, las ganancias pendientes y el capital se acreditarán en tu billetera automática."
+                            : "Al confirmar, solo se acreditarán las ganancias pendientes. El capital original seguirá congelado hasta cumplir los 30 días."}
                         </p>
 
                         <button
-                          onClick={() => handleWithdraw(investment)}
-                          disabled={!!withdrawingId || loading}
+                          onClick={() => confirmWithdraw(investment)}
+                          disabled={
+                            !!withdrawingId ||
+                            (value.pendingProfit <= 0 && !matured)
+                          }
                           style={{
                             width: "100%",
                             padding: 15,
                             borderRadius: 13,
                             border: "none",
-                            background: withdrawing
-                              ? "#64748b"
-                              : "linear-gradient(135deg, #10B981, #047857)",
+                            background:
+                              withdrawing ||
+                              (value.pendingProfit <= 0 && !matured)
+                                ? "#64748b"
+                                : "linear-gradient(135deg, #168aff, #0751d8)",
                             color: "#fff",
                             fontSize: 13,
                             fontWeight: 900,
                             cursor:
-                              withdrawingId || loading
+                              withdrawingId ||
+                              (value.pendingProfit <= 0 && !matured)
                                 ? "not-allowed"
                                 : "pointer",
-                            opacity: withdrawingId || loading ? 0.7 : 1,
+                            opacity:
+                              withdrawingId ||
+                              (value.pendingProfit <= 0 && !matured)
+                                ? 0.65
+                                : 1,
                           }}
                         >
                           {withdrawing
-                            ? "PROCESANDO RETIRO..."
-                            : "↓ RETIRAR CAPITAL"}
+                            ? "ACREDITANDO EN TU BILLETERA..."
+                            : value.pendingProfit <= 0 && !matured
+                              ? "SIN GANANCIAS DISPONIBLES"
+                              : "CONFIRMAR RETIRO"}
                         </button>
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          marginTop: 18,
-                          padding: 13,
-                          borderRadius: 12,
-                          background: isDark
-                            ? "rgba(30,41,59,0.8)"
-                            : "#F1F5F9",
-                          border: isDark
-                            ? "1px solid #39485E"
-                            : "1px solid #CBD5E1",
-                          textAlign: "center",
-                        }}
-                      >
-                        <strong
-                          style={{
-                            display: "block",
-                            color: isDark ? "#CBD5E1" : "#475569",
-                            fontSize: 12,
-                          }}
-                        >
-                          CAPITAL CONGELADO
-                        </strong>
-                        <span
-                          style={{
-                            display: "block",
-                            marginTop: 5,
-                            color: mutedColor,
-                            fontSize: 11,
-                          }}
-                        >
-                          El botón de retiro se habilitará al cumplir los 30
-                          días.
-                        </span>
                       </div>
                     )}
                   </div>
@@ -1337,11 +1565,10 @@ export default function AutomaticInvestmentPage() {
               lineHeight: 1.6,
             }}
           >
-            El contador muestra una estimación matemática del capital más
-            el rendimiento configurado. No representa dinero acreditado ni
-            garantiza un pago. Al retirar una inversión vencida, únicamente
-            se devuelve el capital inicial a la billetera automática. Las
-            ganancias no se acreditan todavía.
+            Las ganancias se calculan proporcionalmente durante los 30 días.
+            Los retiros se acreditan en la billetera automática. Las ganancias
+            ya retiradas no vuelven a estar disponibles. El capital inicial
+            permanece congelado hasta la fecha de vencimiento.
           </p>
         </div>
       </div>
