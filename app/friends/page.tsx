@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, FormEvent } from "react"; // Importamos FormEvent
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
@@ -34,7 +34,7 @@ export default function FriendsPage() {
   }, [router]);
 
   // SIMULACIÓN DE BÚSQUEDA
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: FormEvent) => { // Usamos FormEvent sin "React."
     e.preventDefault();
     if (!searchQuery.trim()) return;
     
@@ -42,9 +42,6 @@ export default function FriendsPage() {
     setSearchResult(null);
     setMessage("");
 
-    // Aquí iría tu consulta real a Supabase:
-    // const { data } = await supabase.from('profiles').select().eq('public_id', searchQuery)
-    
     setTimeout(() => {
       if (searchQuery.toUpperCase() === "SG-A1B2C3") {
         setSearchResult({
@@ -127,4 +124,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-      }
+}
