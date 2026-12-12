@@ -31,6 +31,15 @@ type Candle = {
 
 const LEVERAGES = [1, 2, 5, 10, 20, 50, 100];
 
+const TIMEFRAMES = [
+  { label: "1m", value: "1m" },
+  { label: "5m", value: "5m" },
+  { label: "15m", value: "15m" },
+  { label: "1H", value: "1h" },
+  { label: "4H", value: "4h" },
+  { label: "1D", value: "1d" },
+];
+
 function money(value: number) {
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
@@ -49,19 +58,27 @@ function TradingChart({
   candles,
   positions,
   currentPrice,
+  timeframe,
+  fullscreen,
+  onToggleFullscreen,
 }: {
   candles: Candle[];
   positions: Position[];
   currentPrice: number;
+  timeframe: string;
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
 }) {
-  const width = 800;
-  const height = 440;
-  const left = 15;
-  const right = 105;
-  const top = 20;
-  const chartBottom = 325;
-  const volumeTop = 350;
-  const volumeBottom = 410;
+  const width = 1000;
+  const height = fullscreen ? 690 : 510;
+
+  const left = 18;
+  const right = 115;
+  const top = 28;
+  const chartBottom = fullscreen ? 490 : 350;
+  const volumeTop = chartBottom + 35;
+  const volumeBottom = height - 38;
+
   const chartWidth = width - left - right;
   const chartHeight = chartBottom - top;
 
@@ -70,30 +87,20 @@ function TradingChart({
     [candles]
   );
 
-  const validPositions = positions.filter(
-    (position) =>
-      Number(position.entry_price) > 0 &&
-      Number(position.liquidation_price) > 0
-  );
-
   const values = [
-    ...chartData.flatMap((candle) => [candle.high, candle.low]),
-    ...validPositions.flatMap((position) => [
-      Number(position.entry_price),
-      Number(position.liquidation_price),
-    ]),
+    ...chartData.flatMap((c) => [c.high, c.low]),
     ...(currentPrice > 0 ? [currentPrice] : []),
-  ].filter((value) => Number.isFinite(value) && value > 0);
+  ].filter((v) => Number.isFinite(v) && v > 0);
 
   if (chartData.length === 0 || values.length === 0) {
     return (
       <div
         style={{
-          height: 440,
+          height: 350,
           display: "grid",
           placeItems: "center",
-          background: "#101722",
           color: "#A9B8CC",
+          background: "#0B111A",
         }}
       >
         Cargando gráfica del mercado...
@@ -103,25 +110,28 @@ function TradingChart({
 
   const rawMin = Math.min(...values);
   const rawMax = Math.max(...values);
-  const padding = Math.max((rawMax - rawMin) * 0.08, rawMax * 0.0005);
+  const range = Math.max(rawMax - rawMin, rawMax * 0.001);
+  const padding = range * 0.13;
+
   const minPrice = rawMin - padding;
   const maxPrice = rawMax + padding;
-  const priceRange = maxPrice - minPrice || 1;
+  const priceRange = maxPrice - minPrice;
 
   const y = (price: number) =>
     top + ((maxPrice - price) / priceRange) * chartHeight;
 
   const candleStep = chartWidth / chartData.length;
-  const candleWidth = Math.max(3, Math.min(9, candleStep * 0.65));
+  const candleWidth = Math.max(3, Math.min(11, candleStep * 0.68));
 
   const maxVolume = Math.max(
-    ...chartData.map((candle) => candle.volume),
+    ...chartData.map((c) => c.volume),
     1
   );
 
-  const levels = Array.from({ length: 6 }, (_, index) => {
-    return maxMaxPrice(maxPrice, minPrice, index);
-  });
+  const levels = Array.from(
+    { length: 6 },
+    (_, i) => maxPrice - (priceRange * i) / 5
+  );
 
   function formatPrice(value: number) {
     return value.toLocaleString("en-US", {
@@ -130,25 +140,50 @@ function TradingChart({
     });
   }
 
+  const visiblePositions = positions.filter((p) => {
+    const entry = Number(p.entry_price);
+    const liquidation = Number(p.liquidation_price);
+
+    return (
+      entry > 0 &&
+      entry >= minPrice &&
+      entry <= maxPrice &&
+      liquidation > 0
+    );
+  });
+
   return (
     <div
       style={{
         width: "100%",
-        background: "#101722",
+        background: "#0B111A",
         overflow: "hidden",
       }}
     >
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         style={{
           display: "block",
           width: "100%",
-          height: "auto",
-          minHeight: 310,
-          background: "#101722",
+          height: fullscreen ? "65vh" : "auto",
+          minHeight: fullscreen ? 400 : 280,
+          maxHeight: fullscreen ? 750 : 520,
+          background: "#0B111A",
+          touchAction: "pan-y",
         }}
       >
+        <defs>
+          <clipPath id="chartClip">
+            <rect
+              x={left}
+              y={top}
+              width={chartWidth}
+              height={chartHeight}
+            />
+          </clipPath>
+        </defs>
+
         {levels.map((value, index) => (
           <g key={`grid-${index}`}>
             <line
@@ -158,55 +193,178 @@ function TradingChart({
               y2={y(value)}
               stroke="#263344"
               strokeWidth="1"
-              strokeDasharray="3 5"
+              strokeDasharray="4 6"
             />
             <text
-              x={width - right + 8}
+              x={width - right + 9}
               y={y(value) + 4}
               fill="#A9B8CC"
-              fontSize="12"
+              fontSize="13"
             >
               {formatPrice(value)}
             </text>
           </g>
         ))}
 
-        {/* VELAS JAPONESAS */}
-        {chartData.map((candle, index) => {
-          const x = left + index * candleStep + candleStep / 2;
-          const bullish = candle.close >= candle.open;
-          const color = bullish ? "#00C087" : "#F05A67";
-          const bodyTop = y(Math.max(candle.open, candle.close));
-          const bodyBottom = y(Math.min(candle.open, candle.close));
-          const bodyHeight = Math.max(1.5, bodyBottom - bodyTop);
+        <g clipPath="url(#chartClip)">
+          {chartData.map((candle, index) => {
+            const x = left + index * candleStep + candleStep / 2;
+            const bullish = candle.close >= candle.open;
+            const color = bullish ? "#00C087" : "#F05A67";
+
+            const bodyTop = y(Math.max(candle.open, candle.close));
+            const bodyBottom = y(Math.min(candle.open, candle.close));
+            const bodyHeight = Math.max(2, bodyBottom - bodyTop);
+
+            return (
+              <g key={`${candle.time}-${index}`}>
+                <line
+                  x1={x}
+                  x2={x}
+                  y1={y(candle.high)}
+                  y2={y(candle.low)}
+                  stroke={color}
+                  strokeWidth="2"
+                />
+                <rect
+                  x={x - candleWidth / 2}
+                  y={bodyTop}
+                  width={candleWidth}
+                  height={bodyHeight}
+                  fill={color}
+                  rx="1"
+                />
+              </g>
+            );
+          })}
+
+          {visiblePositions.map((position, index) => {
+            const entry = Number(position.entry_price);
+            const liquidation = Number(position.liquidation_price);
+
+            const entryColor =
+              position.side === "long" ? "#00D68F" : "#FF5964";
+
+            return (
+              <g key={position.id}>
+                <line
+                  x1={left}
+                  x2={width - right}
+                  y1={y(entry)}
+                  y2={y(entry)}
+                  stroke={entryColor}
+                  strokeWidth="2.5"
+                  strokeDasharray="9 5"
+                />
+
+                {liquidation >= minPrice &&
+                  liquidation <= maxPrice && (
+                    <line
+                      x1={left}
+                      x2={width - right}
+                      y1={y(liquidation)}
+                      y2={y(liquidation)}
+                      stroke="#FFD43B"
+                      strokeWidth="2.5"
+                      strokeDasharray="6 5"
+                    />
+                  )}
+              </g>
+            );
+          })}
+
+          {currentPrice >= minPrice && currentPrice <= maxPrice && (
+            <line
+              x1={left}
+              x2={width - right}
+              y1={y(currentPrice)}
+              y2={y(currentPrice)}
+              stroke="#FFFFFF"
+              strokeWidth="1.5"
+              strokeDasharray="6 5"
+            />
+          )}
+        </g>
+
+        {visiblePositions.map((position, index) => {
+          const entry = Number(position.entry_price);
+          const liquidation = Number(position.liquidation_price);
+          const color =
+            position.side === "long" ? "#00D68F" : "#FF5964";
 
           return (
-            <g key={`${candle.time}-${index}`}>
-              <line
-                x1={x}
-                x2={x}
-                y1={y(candle.high)}
-                y2={y(candle.low)}
-                stroke={color}
-                strokeWidth="1.5"
-              />
+            <g key={`labels-${position.id}`}>
               <rect
-                x={x - candleWidth / 2}
-                y={bodyTop}
-                width={candleWidth}
-                height={bodyHeight}
+                x={width - right + 4}
+                y={y(entry) - 13}
+                width={right - 8}
+                height="25"
+                rx="5"
                 fill={color}
-                rx="0.5"
               />
+              <text
+                x={width - right + 9}
+                y={y(entry) + 3}
+                fill="#FFFFFF"
+                fontSize="11"
+                fontWeight="bold"
+              >
+                {position.side.toUpperCase()} #{index + 1}
+              </text>
+
+              {liquidation >= minPrice &&
+                liquidation <= maxPrice && (
+                  <>
+                    <rect
+                      x={width - right + 4}
+                      y={y(liquidation) - 11}
+                      width={right - 8}
+                      height="21"
+                      rx="4"
+                      fill="#B88B13"
+                    />
+                    <text
+                      x={width - right + 9}
+                      y={y(liquidation) + 4}
+                      fill="#FFFFFF"
+                      fontSize="10"
+                      fontWeight="bold"
+                    >
+                      LIQUIDACIÓN
+                    </text>
+                  </>
+                )}
             </g>
           );
         })}
 
-        {/* VOLUMEN */}
+        {currentPrice >= minPrice && currentPrice <= maxPrice && (
+          <>
+            <rect
+              x={width - right + 4}
+              y={y(currentPrice) - 12}
+              width={right - 8}
+              height="24"
+              rx="5"
+              fill="#64748B"
+            />
+            <text
+              x={width - right + 9}
+              y={y(currentPrice) + 4}
+              fill="#FFFFFF"
+              fontSize="11"
+              fontWeight="bold"
+            >
+              {formatPrice(currentPrice)}
+            </text>
+          </>
+        )}
+
         {chartData.map((candle, index) => {
           const x = left + index * candleStep + candleStep / 2;
           const barHeight =
-            (candle.volume / maxVolume) * (volumeBottom - volumeTop);
+            (candle.volume / maxVolume) *
+            (volumeBottom - volumeTop);
 
           return (
             <rect
@@ -216,9 +374,11 @@ function TradingChart({
               width={candleWidth}
               height={barHeight}
               fill={
-                candle.close >= candle.open ? "#00C087" : "#F05A67"
+                candle.close >= candle.open
+                  ? "#00C087"
+                  : "#F05A67"
               }
-              opacity="0.7"
+              opacity="0.75"
             />
           );
         })}
@@ -226,142 +386,27 @@ function TradingChart({
         <line
           x1={left}
           x2={width - right}
-          y1={volumeTop - 8}
-          y2={volumeTop - 8}
+          y1={volumeTop - 9}
+          y2={volumeTop - 9}
           stroke="#34445B"
-          strokeWidth="1"
         />
 
         <text
           x={left}
-          y={volumeTop - 15}
+          y={volumeTop - 16}
           fill="#A9B8CC"
-          fontSize="11"
+          fontSize="12"
         >
           VOLUMEN
         </text>
 
-        {/* PRECIO ACTUAL */}
-        {currentPrice > minPrice && currentPrice < maxPrice && (
-          <g>
-            <line
-              x1={left}
-              x2={width - right}
-              y1={y(currentPrice)}
-              y2={y(currentPrice)}
-              stroke="#FFFFFF"
-              strokeWidth="1"
-              strokeDasharray="5 5"
-              opacity="0.8"
-            />
-            <rect
-              x={width - right + 3}
-              y={y(currentPrice) - 11}
-              width={right - 8}
-              height="22"
-              rx="4"
-              fill="#64748B"
-            />
-            <text
-              x={width - right + 8}
-              y={y(currentPrice) + 4}
-              fill="#FFFFFF"
-              fontSize="11"
-              fontWeight="bold"
-            >
-              {formatPrice(currentPrice)}
-            </text>
-          </g>
-        )}
-
-        {/* LÍNEAS DE ENTRADA Y LIQUIDACIÓN */}
-        {validPositions.map((position, index) => {
-          const entry = Number(position.entry_price);
-          const liquidation = Number(position.liquidation_price);
-
-          const entryColor =
-            position.side === "long" ? "#00D68F" : "#FF5964";
-
-          return (
-            <g key={`position-${position.id}`}>
-              {/* ENTRADA */}
-              {entry >= minPrice && entry <= maxPrice && (
-                <>
-                  <line
-                    x1={left}
-                    x2={width - right}
-                    y1={y(entry)}
-                    y2={y(entry)}
-                    stroke={entryColor}
-                    strokeWidth="2"
-                    strokeDasharray="8 4"
-                  />
-                  <rect
-                    x={width - right + 3}
-                    y={y(entry) - 12}
-                    width={right - 8}
-                    height="24"
-                    rx="4"
-                    fill={entryColor}
-                  />
-                  <text
-                    x={width - right + 7}
-                    y={y(entry) - 1}
-                    fill="#FFFFFF"
-                    fontSize="10"
-                    fontWeight="bold"
-                  >
-                    {position.side.toUpperCase()} #{index + 1}
-                  </text>
-                  <text
-                    x={width - right + 7}
-                    y={y(entry) + 9}
-                    fill="#FFFFFF"
-                    fontSize="8"
-                  >
-                    {formatPrice(entry)}
-                  </text>
-                </>
-              )}
-
-              {/* LIQUIDACIÓN */}
-              {liquidation >= minPrice &&
-                liquidation <= maxPrice && (
-                  <>
-                    <line
-                      x1={left}
-                      x2={width - right}
-                      y1={y(liquidation)}
-                      y2={y(liquidation)}
-                      stroke="#FFD43B"
-                      strokeWidth="2"
-                      strokeDasharray="5 4"
-                    />
-                    <rect
-                      x={width - right + 3}
-                      y={y(liquidation) - 10}
-                      width={right - 8}
-                      height="20"
-                      rx="4"
-                      fill="#C99A13"
-                    />
-                    <text
-                      x={width - right + 7}
-                      y={y(liquidation) + 4}
-                      fill="#FFFFFF"
-                      fontSize="10"
-                      fontWeight="bold"
-                    >
-                      LIQ. {formatPrice(liquidation)}
-                    </text>
-                  </>
-                )}
-            </g>
-          );
-        })}
-
-        <text x={left} y={435} fill="#A9B8CC" fontSize="10">
-          BTC/USDT · Velas de 1 minuto
+        <text
+          x={left}
+          y={height - 8}
+          fill="#A9B8CC"
+          fontSize="12"
+        >
+          BTC/USDT · Velas de {timeframe}
         </text>
       </svg>
 
@@ -369,11 +414,12 @@ function TradingChart({
         style={{
           display: "flex",
           flexWrap: "wrap",
-          gap: 15,
-          padding: "12px 14px",
+          justifyContent: "center",
+          gap: 13,
+          padding: "13px 8px",
+          borderTop: "1px solid #263344",
           color: "#D5DFEC",
           fontSize: 11,
-          borderTop: "1px solid #263344",
         }}
       >
         <span style={{ color: "#00D68F" }}>━ LONG / ENTRADA</span>
@@ -381,12 +427,31 @@ function TradingChart({
         <span style={{ color: "#FFD43B" }}>━ LIQUIDACIÓN</span>
         <span style={{ color: "#FFFFFF" }}>┄ PRECIO ACTUAL</span>
       </div>
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          paddingBottom: 13,
+        }}
+      >
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          style={{
+            border: "1px solid #40516A",
+            borderRadius: 10,
+            padding: "9px 17px",
+            color: "#FFFFFF",
+            background: "#1B283A",
+            fontWeight: 800,
+          }}
+        >
+          {fullscreen ? "Salir de pantalla completa" : "⛶ Pantalla completa"}
+        </button>
+      </div>
     </div>
   );
-}
-
-function maxMaxPrice(max: number, min: number, index: number) {
-  return max - ((max - min) * index) / 5;
 }
 
 export default function TradingPage() {
@@ -398,9 +463,14 @@ export default function TradingPage() {
   const [balance, setBalance] = useState(0);
   const [positions, setPositions] = useState<Position[]>([]);
   const [candles, setCandles] = useState<Candle[]>([]);
+
+  const [timeframe, setTimeframe] = useState("1m");
+  const [fullscreen, setFullscreen] = useState(false);
+
   const [side, setSide] = useState<"long" | "short">("long");
   const [leverage, setLeverage] = useState(10);
   const [margin, setMargin] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState(false);
   const [closingId, setClosingId] = useState("");
@@ -438,9 +508,10 @@ export default function TradingPage() {
   }, []);
 
   const loadCandles = useCallback(async () => {
-    const response = await fetch("/api/trading/candles", {
-      cache: "no-store",
-    });
+    const response = await fetch(
+      `/api/trading/candles?interval=${timeframe}`,
+      { cache: "no-store" }
+    );
 
     const data = await response.json();
 
@@ -449,7 +520,7 @@ export default function TradingPage() {
     }
 
     setCandles(data.candles || []);
-  }, []);
+  }, [timeframe]);
 
   const loadAccount = useCallback(async () => {
     const token = await getToken();
@@ -491,11 +562,17 @@ export default function TradingPage() {
 
   const refresh = useCallback(async () => {
     try {
-      await Promise.all([loadPrice(), loadAccount(), loadCandles()]);
+      await Promise.all([
+        loadPrice(),
+        loadAccount(),
+        loadCandles(),
+      ]);
       setError("");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Error actualizando Trading."
+        err instanceof Error
+          ? err.message
+          : "Error actualizando Trading."
       );
     } finally {
       setLoading(false);
@@ -510,6 +587,24 @@ export default function TradingPage() {
     return () => window.clearInterval(interval);
   }, [refresh]);
 
+  useEffect(() => {
+    if (!fullscreen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setFullscreen(false);
+    }
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [fullscreen]);
+
   const marginNumber = Number(margin);
 
   const validMargin =
@@ -517,7 +612,10 @@ export default function TradingPage() {
     marginNumber > 0 &&
     marginNumber <= balance;
 
-  const positionValue = validMargin ? marginNumber * leverage : 0;
+  const positionValue = validMargin
+    ? marginNumber * leverage
+    : 0;
+
   const openingFee = positionValue * 0.003;
   const totalRequired = marginNumber + openingFee;
 
@@ -596,7 +694,9 @@ export default function TradingPage() {
       await refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Error abriendo posición."
+        err instanceof Error
+          ? err.message
+          : "Error abriendo posición."
       );
     } finally {
       setOpening(false);
@@ -637,12 +737,25 @@ export default function TradingPage() {
       await refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Error cerrando posición."
+        err instanceof Error
+          ? err.message
+          : "Error cerrando posición."
       );
     } finally {
       setClosingId("");
     }
   }
+
+  const chart = (
+    <TradingChart
+      candles={candles}
+      positions={positions}
+      currentPrice={price}
+      timeframe={timeframe}
+      fullscreen={fullscreen}
+      onToggleFullscreen={() => setFullscreen(!fullscreen)}
+    />
+  );
 
   return (
     <main
@@ -656,7 +769,7 @@ export default function TradingPage() {
         fontFamily: "Arial,Helvetica,sans-serif",
       }}
     >
-      <div style={{ maxWidth: 750, margin: "0 auto" }}>
+      <div style={{ maxWidth: 850, margin: "0 auto" }}>
         <Link
           href="/investments"
           style={{
@@ -681,55 +794,209 @@ export default function TradingPage() {
           </p>
         </header>
 
-        {/* GRÁFICA CON NIVELES DE OPERACIÓN */}
         <section
           style={{
             overflow: "hidden",
             borderRadius: 17,
-            background: "#101722",
+            background: "#0B111A",
             border: `1px solid ${border}`,
-            marginBottom: 18,
+            marginBottom: 15,
           }}
         >
           <div
             style={{
-              padding: "13px 15px",
+              padding: "14px 15px",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              background: "#101722",
+              gap: 10,
+              background: "#0B111A",
               color: "#FFFFFF",
             }}
           >
             <strong>BTC/USDT · Gráfico en vivo</strong>
-            <span style={{ fontSize: 11, color: "#26C98B" }}>
-              ● MERCADO
-            </span>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ color: "#26C98B", fontSize: 11 }}>
+                ● MERCADO
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 800 }}>
+                {price > 0 ? `$${money(price)}` : "Cargando..."}
+              </div>
+              <div style={{ fontSize: 10, color: "#A9B8CC" }}>
+                {source}
+              </div>
+            </div>
           </div>
-
-          <TradingChart
-            candles={candles}
-            positions={positions}
-            currentPrice={price}
-          />
 
           <div
             style={{
-              padding: 10,
-              color: "#A9B8CC",
-              fontSize: 10,
-              background: "#101722",
-              textAlign: "center",
+              display: "flex",
+              gap: 7,
+              padding: "5px 10px 12px",
+              overflowX: "auto",
+              background: "#0B111A",
             }}
           >
-            Velas de 1 minuto · Actualización automática.
+            {TIMEFRAMES.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setTimeframe(item.value)}
+                style={{
+                  flex: "0 0 auto",
+                  minWidth: 48,
+                  padding: "8px 12px",
+                  borderRadius: 9,
+                  border: "none",
+                  background:
+                    timeframe === item.value
+                      ? "#1268DC"
+                      : "#1B283A",
+                  color: "#FFFFFF",
+                  fontWeight: 800,
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
+
+          {chart}
         </section>
 
-        {/* PRECIO Y BILLETERA */}
+        {fullscreen && (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 9999,
+              background: "#0B111A",
+              overflowY: "auto",
+              padding: "12px 5px 25px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "8px 10px 14px",
+                color: "#FFFFFF",
+              }}
+            >
+              <strong>BTC/USDT · Gráfica completa</strong>
+              <button
+                type="button"
+                onClick={() => setFullscreen(false)}
+                style={{
+                  padding: "10px 14px",
+                  border: "1px solid #40516A",
+                  borderRadius: 9,
+                  background: "#1B283A",
+                  color: "#FFFFFF",
+                  fontWeight: 800,
+                }}
+              >
+                ✕ Cerrar
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                gap: 7,
+                padding: "4px 8px 12px",
+                overflowX: "auto",
+              }}
+            >
+              {TIMEFRAMES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setTimeframe(item.value)}
+                  style={{
+                    flex: "0 0 auto",
+                    padding: "9px 14px",
+                    borderRadius: 9,
+                    border: "none",
+                    background:
+                      timeframe === item.value
+                        ? "#1268DC"
+                        : "#1B283A",
+                    color: "#FFFFFF",
+                    fontWeight: 800,
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <TradingChart
+              candles={candles}
+              positions={positions}
+              currentPrice={price}
+              timeframe={timeframe}
+              fullscreen={true}
+              onToggleFullscreen={() => setFullscreen(false)}
+            />
+          </div>
+        )}
+
+        {/* LONG Y SHORT DEBAJO DE LA GRÁFICA */}
         <section
           style={{
-            padding: 20,
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 10,
+            marginBottom: 15,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setSide("long")}
+            style={{
+              padding: 17,
+              borderRadius: 13,
+              border:
+                side === "long"
+                  ? "2px solid #00D68F"
+                  : "1px solid #087B53",
+              background: "#087B53",
+              color: "#FFFFFF",
+              fontSize: 17,
+              fontWeight: 900,
+              opacity: side === "long" ? 1 : 0.72,
+            }}
+          >
+            LONG ↑
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSide("short")}
+            style={{
+              padding: 17,
+              borderRadius: 13,
+              border:
+                side === "short"
+                  ? "2px solid #FF7474"
+                  : "1px solid #B83242",
+              background: "#B83242",
+              color: "#FFFFFF",
+              fontSize: 17,
+              fontWeight: 900,
+              opacity: side === "short" ? 1 : 0.72,
+            }}
+          >
+            SHORT ↓
+          </button>
+        </section>
+
+        {/* BILLETERA */}
+        <section
+          style={{
+            padding: 19,
             borderRadius: 20,
             background: panel,
             border: `1px solid ${border}`,
@@ -737,37 +1004,17 @@ export default function TradingPage() {
           }}
         >
           <div style={{ color: muted, fontSize: 12 }}>
-            PRECIO BTC/USDT
+            BILLETERA TRADING
           </div>
-
-          <div style={{ fontSize: 29, fontWeight: 900, marginTop: 7 }}>
-            {price > 0 ? `$${money(price)}` : "Cargando..."}
+          <div style={{ fontSize: 25, fontWeight: 900, marginTop: 6 }}>
+            {shortMoney(balance)} SC
           </div>
-
-          <div style={{ color: muted, fontSize: 11, marginTop: 5 }}>
-            Fuente de operaciones: {source || "Conectando"}
-          </div>
-
-          <div
-            style={{
-              marginTop: 18,
-              paddingTop: 16,
-              borderTop: `1px solid ${border}`,
-            }}
-          >
-            <div style={{ color: muted, fontSize: 12 }}>
-              BILLETERA TRADING
-            </div>
-            <div style={{ fontSize: 24, fontWeight: 900, marginTop: 5 }}>
-              {shortMoney(balance)} SC
-            </div>
-            <div style={{ color: muted, fontSize: 11 }}>
-              Saldo disponible para operar.
-            </div>
+          <div style={{ color: muted, fontSize: 11 }}>
+            Saldo disponible para operar.
           </div>
         </section>
 
-        {/* FORMULARIO DE OPERACIÓN */}
+        {/* FORMULARIO */}
         <section
           style={{
             padding: 20,
@@ -778,73 +1025,10 @@ export default function TradingPage() {
           }}
         >
           <h2 style={{ margin: "0 0 17px", fontSize: 21 }}>
-            Abrir posición
+            Abrir posición {side.toUpperCase()}
           </h2>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 10,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setSide("long")}
-              style={{
-                padding: 15,
-                borderRadius: 12,
-                border:
-                  side === "long"
-                    ? "2px solid #00B879"
-                    : `1px solid ${border}`,
-                background:
-                  side === "long"
-                    ? "#087B53"
-                    : isDark
-                      ? "#26364A"
-                      : "#EDF4FC",
-                color: side === "long" ? "#fff" : textColor,
-                fontWeight: 900,
-                fontSize: 16,
-              }}
-            >
-              LONG ↑
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSide("short")}
-              style={{
-                padding: 15,
-                borderRadius: 12,
-                border:
-                  side === "short"
-                    ? "2px solid #FF6464"
-                    : `1px solid ${border}`,
-                background:
-                  side === "short"
-                    ? "#B83242"
-                    : isDark
-                      ? "#26364A"
-                      : "#EDF4FC",
-                color: side === "short" ? "#fff" : textColor,
-                fontWeight: 900,
-                fontSize: 16,
-              }}
-            >
-              SHORT ↓
-            </button>
-          </div>
-
-          <label
-            style={{
-              display: "block",
-              marginTop: 20,
-              fontSize: 13,
-              fontWeight: 800,
-            }}
-          >
+          <label style={{ display: "block", fontSize: 13, fontWeight: 800 }}>
             Apalancamiento
           </label>
 
@@ -925,6 +1109,11 @@ export default function TradingPage() {
               lineHeight: 2,
             }}
           >
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>Precio BTC/USDT</span>
+              <strong>${money(price)}</strong>
+            </div>
+
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span>Valor de posición</span>
               <strong>{shortMoney(positionValue)} SC</strong>
@@ -1080,9 +1269,7 @@ export default function TradingPage() {
 
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span style={{ color: muted }}>Valor posición</span>
-                        <strong>
-                          {shortMoney(Number(position.position_value))} SC
-                        </strong>
+                        <strong>{shortMoney(Number(position.position_value))} SC</strong>
                       </div>
 
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -1092,18 +1279,14 @@ export default function TradingPage() {
 
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span style={{ color: muted }}>Liquidación</span>
-                        <strong>
+                        <strong style={{ color: "#D6A928" }}>
                           ${money(Number(position.liquidation_price))}
                         </strong>
                       </div>
 
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span style={{ color: muted }}>Ganancia / Pérdida</span>
-                        <strong
-                          style={{
-                            color: positive ? "#00B879" : "#F05A67",
-                          }}
-                        >
+                        <strong style={{ color: positive ? "#00B879" : "#F05A67" }}>
                           {positive ? "+" : ""}
                           {shortMoney(pnl)} SC
                         </strong>
