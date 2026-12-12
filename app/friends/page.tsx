@@ -13,8 +13,10 @@ export default function FriendsPage() {
   const isDark = theme === "dark";
 
   const [userId, setUserId] = useState("");
-  const [email, setEmail] = useState("");
   const [ready, setReady] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResult, setSearchResult] = useState<any>(null);
+  const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -25,35 +27,38 @@ export default function FriendsPage() {
       const user = data.session?.user;
       if (!user) { router.replace("/login"); return; }
       setUserId(user.id);
-      setEmail(user.email || "");
       setReady(true);
     }
     loadUser();
     return () => { active = false; };
   }, [router]);
 
-  const referralCode = userId ? `SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}` : "";
-  const referralLink = typeof window !== "undefined" && referralCode ? `${window.location.origin}/register?ref=${referralCode}` : "";
+  // SIMULACIÓN DE BÚSQUEDA
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    
+    setSearching(true);
+    setSearchResult(null);
+    setMessage("");
 
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(referralCode);
-      setMessage("Código de demostración copiado.");
-      setTimeout(() => setMessage(""), 3000);
-    } catch { setMessage("No se pudo copiar el código."); }
-  }
-
-  async function shareInvitation() {
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "SG INVEST", text: "Conoce SG INVEST.", url: referralLink });
+    // Aquí iría tu consulta real a Supabase:
+    // const { data } = await supabase.from('profiles').select().eq('public_id', searchQuery)
+    
+    setTimeout(() => {
+      if (searchQuery.toUpperCase() === "SG-A1B2C3") {
+        setSearchResult({
+          id: "123",
+          name: "Juan Díaz",
+          badge: "Pro Trader",
+          badgeIcon: "👑",
+        });
       } else {
-        await navigator.clipboard.writeText(referralLink);
-        setMessage("Enlace de demostración copiado.");
-        setTimeout(() => setMessage(""), 3000);
+        setMessage("No se encontró ningún usuario con ese ID.");
       }
-    } catch { setMessage("No se pudo compartir el enlace."); }
-  }
+      setSearching(false);
+    }, 1000);
+  };
 
   if (!ready) return <SkeletonLoader />;
 
@@ -67,38 +72,59 @@ export default function FriendsPage() {
 
         <header style={{ marginBottom: 28 }}>
           <h1 style={{ fontSize: 32, fontWeight: 900, margin: 0, color: isDark ? "#E8EEF8" : "#092b68" }}>Comunidad</h1>
-          <p style={{ color: isDark ? "#A9B8CC" : "#526d94", fontSize: 14, margin: "6px 0 0" }}>Comparte SG INVEST con tus amigos.</p>
+          <p style={{ color: isDark ? "#A9B8CC" : "#526d94", fontSize: 14, margin: "6px 0 0" }}>Busca amigos o comparte tu código.</p>
         </header>
 
-        {/* LISTA DE AMIGOS */}
-        <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Mis Amigos</h3>
-          
-          {/* EJEMPLO DE AMIGO (Luego lo conectas a Supabase) */}
-          <Link href="/users/123" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textDecoration: "none", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
-              <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>J</div>
-              <div>
-                <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>Juan Díaz</h4>
-                <span style={{ fontSize: 11, color: "#10B981", fontWeight: 700 }}>👑 Pro Trader</span>
+        {/* BARRA DE BÚSQUEDA PREMIUM */}
+        <form onSubmit={handleSearch} style={{ display: "flex", gap: 10, marginBottom: 25 }}>
+          <div style={{ flex: 1, display: "flex", alignItems: "center", background: isDark ? "rgba(25,35,51,0.8)" : "#ffffff", border: isDark ? "1px solid #394A62" : "1px solid #9AC2FF", borderRadius: 16, padding: "0 15px", boxShadow: "0 4px 10px rgba(0,0,0,0.1)" }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input 
+              type="text" 
+              placeholder="Buscar por ID (Ej: SG-A1B2C3)" 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
+              style={{ width: "100%", height: 52, border: "none", background: "transparent", color: isDark ? "#fff" : "#102d5c", fontSize: 14, fontWeight: 700, outline: "none", paddingLeft: 10 }}
+            />
+          </div>
+          <button type="submit" disabled={searching} style={{ padding: "0 24px", borderRadius: 16, border: "none", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", fontWeight: 900, fontSize: 14, cursor: searching ? "not-allowed" : "pointer", opacity: searching ? 0.7 : 1 }}>
+            {searching ? "..." : "BUSCAR"}
+          </button>
+        </form>
+
+        {message && (
+          <div style={{ padding: 15, background: isDark ? "#331C1F" : "#FEF2F2", border: isDark ? "1px solid #4D262B" : "1px solid #FECACA", color: isDark ? "#FF8F9A" : "#DC2626", borderRadius: 14, fontSize: 13, fontWeight: 600, marginBottom: 20 }}>
+            {message}
+          </div>
+        )}
+
+        {/* RESULTADO DE LA BÚSQUEDA */}
+        {searchResult && (
+          <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
+            <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Resultado de búsqueda</h3>
+            <Link href={`/users/${searchResult.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", textDecoration: "none", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
+                <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>{searchResult.name.charAt(0)}</div>
+                <div>
+                  <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>{searchResult.name}</h4>
+                  <span style={{ fontSize: 11, color: "#10B981", fontWeight: 700 }}>{searchResult.badgeIcon} {searchResult.badge}</span>
+                </div>
               </div>
-            </div>
-            <span style={{ color: "#168aff", fontWeight: 900, fontSize: 13 }}>Ver perfil →</span>
-          </Link>
-        </div>
+              <span style={{ color: "#168aff", fontWeight: 900, fontSize: 13 }}>Ver perfil →</span>
+            </Link>
+          </div>
+        )}
 
         {/* TARJETA DEL CÓDIGO */}
-        <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24, marginBottom: 20 }}>
+        <div style={{ background: isDark ? "#192333" : "#ffffff", border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", borderRadius: 25, padding: 24 }}>
           <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: 0 }}>Tu código de invitación</h3>
           <div style={{ padding: "20px", borderRadius: 18, background: isDark ? "#111B29" : "#F0F6FF", border: isDark ? "2px dashed #39485E" : "2px dashed #9AC2FF", color: isDark ? "#8BB8FF" : "#0751d8", textAlign: "center", fontSize: 26, fontWeight: 900, letterSpacing: 3, marginTop: 18 }}>
-            {referralCode || "CARGANDO..."}
+            {userId ? `SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}` : "CARGANDO..."}
           </div>
-          <button onClick={copyCode} style={{ width: "100%", marginTop: 20, padding: 16, border: "none", borderRadius: 16, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#ffffff", fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Copiar código</button>
-          <button onClick={shareInvitation} style={{ width: "100%", marginTop: 12, padding: 16, border: isDark ? "2px solid #39485E" : "2px solid #9AC2FF", borderRadius: 16, background: isDark ? "#111B29" : "#F0F6FF", color: isDark ? "#8BB8FF" : "#0751d8", fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Compartir invitación</button>
+          <button onClick={() => { navigator.clipboard.writeText(`SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`); setMessage("Código copiado"); setTimeout(() => setMessage(""), 3000); }} style={{ width: "100%", marginTop: 20, padding: 16, border: "none", borderRadius: 16, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#ffffff", fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Copiar código</button>
         </div>
 
-        {message && <p style={{ textAlign: "center", padding: 14, background: "#10B981", color: "#fff", borderRadius: 14, fontSize: 13, fontWeight: 700 }}>{message}</p>}
       </div>
     </main>
   );
-    }
+      }
