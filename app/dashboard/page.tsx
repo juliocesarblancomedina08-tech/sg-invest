@@ -19,8 +19,8 @@ export default function DashboardPage() {
   const [walletError, setWalletError] = useState("");
   const [hasNotifications, setHasNotifications] = useState(false);
 
-  // Insignia equipada (Simulada por ahora, luego la traes de Supabase)
-  const [equippedBadge, setEquippedBadge] = useState({ name: "Pro Trader", icon: "👑", color: "#FFD700" });
+  // Estado para la insignia equipada
+  const [equippedBadge, setEquippedBadge] = useState<{ name: string; icon: string } | null>(null);
 
   const loadWallet = useCallback(async (userId: string) => {
     const { data, error } = await supabase
@@ -71,6 +71,20 @@ export default function DashboardPage() {
 
       setAvatarUrl(metadata.avatar_url || "");
       await loadWallet(user.id);
+
+      // LEER LA INSIGNIA EQUIPADA DESDE EL PERFIL (LocalStorage)
+      const savedBadgeId = localStorage.getItem("sg-equipped-badge");
+      const badgesData: Record<string, { name: string; icon: string }> = {
+        "1": { name: "Pro Trader", icon: "👑" },
+        "2": { name: "Racha", icon: "🔥" },
+        "3": { name: "Bots", icon: "🤖" }
+      };
+      
+      if (savedBadgeId && badgesData[savedBadgeId]) {
+        setEquippedBadge(badgesData[savedBadgeId]);
+      } else {
+        setEquippedBadge(badgesData["1"]); // Insignia por defecto
+      }
 
       if (!active) return;
       setReady(true);
