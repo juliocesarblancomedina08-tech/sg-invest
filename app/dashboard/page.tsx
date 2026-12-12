@@ -21,9 +21,23 @@ export default function DashboardPage() {
   const [equippedBadge, setEquippedBadge] = useState<{ name: string; icon: string } | null>(null);
 
   const loadWallet = useCallback(async (userId: string) => {
-    const { data, error } = await supabase.from("sg_wallets").select("balance").eq("user_id", userId).eq("wallet_type", "main").maybeSingle();
-    if (error) { setWalletError("No se pudo consultar tu billetera."); return; }
-    if (!data) { setWalletError("No se encontró tu billetera principal."); return; }
+    const { data, error } = await supabase
+      .from("sg_wallets")
+      .select("balance")
+      .eq("user_id", userId)
+      .eq("wallet_type", "main")
+      .maybeSingle();
+
+    if (error) {
+      setWalletError("No se pudo consultar tu billetera.");
+      return;
+    }
+
+    if (!data) {
+      setWalletError("No se encontró tu billetera principal.");
+      return;
+    }
+
     setWalletError("");
     setBalance(Number(data.balance) || 0);
   }, []);
@@ -38,16 +52,30 @@ export default function DashboardPage() {
       if (!active) return;
       const user = data.session?.user;
 
-      if (!user) { router.replace("/login"); return; }
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
       userId = user.id;
-      
       const metadata = user.user_metadata || {};
-      setUsername(metadata.username || metadata.full_name || user.email?.split("@")[0] || "Usuario");
+
+      setUsername(
+        metadata.username ||
+        metadata.full_name ||
+        user.email?.split("@")[0] ||
+        "Usuario"
+      );
+
       setAvatarUrl(metadata.avatar_url || "");
       await loadWallet(user.id);
 
-      // LEER LA INSIGNIA DESDE SUPABASE
-      const { data: profile } = await supabase.from("sg_profiles").select("equipped_badge_code").eq("id", user.id).single();
+      // 1. LEER LA INSIGNIA EQUIPADA DESDE SUPABASE
+      const { data: profile } = await supabase
+        .from("sg_profiles")
+        .select("equipped_badge_code")
+        .eq("id", user.id)
+        .single();
       
       if (profile?.equipped_badge_code) {
         const badgesData: Record<string, { name: string; icon: string }> = {
@@ -59,10 +87,25 @@ export default function DashboardPage() {
         setEquippedBadge(null);
       }
 
+      // 2. COMPROBAR NOTIFICACIONES PENDIENTES (Solicitudes de amistad)
+      const { count } = await supabase
+        .from("sg_friend_requests")
+        .select("*", { count: "exact", head: true })
+        .eq("receiver_id", user.id)
+        .eq("status", "pending");
+        
+      if (count && count > 0) {
+        setHasNotifications(true);
+      } else {
+        setHasNotifications(false);
+      }
+
       if (!active) return;
       setReady(true);
 
-      interval = setInterval(() => { if (active && userId) loadWallet(userId); }, 10000);
+      interval = setInterval(() => {
+        if (active && userId) loadWallet(userId);
+      }, 10000);
     }
 
     initialize();
@@ -78,32 +121,57 @@ export default function DashboardPage() {
     };
   }, [router, loadWallet]);
 
-  async function logout() { await supabase.auth.signOut(); router.replace("/login"); }
+  async function logout() {
+    await supabase.auth.signOut();
+    router.replace("/login");
+  }
 
   const initials = username.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("");
   const formatSC = (value: number) => `${value.toFixed(2)} SC`;
 
   const navStyle = {
-    color: isDark ? "#A9B8CC" : "#64748b", textDecoration: "none", display: "flex", flexDirection: "column" as const,
-    alignItems: "center", justifyContent: "center", gap: 5, fontSize: 11, fontWeight: 700, flex: 1
+    color: isDark ? "#A9B8CC" : "#64748b",
+    textDecoration: "none",
+    display: "flex",
+    flexDirection: "column" as const,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    fontSize: 11,
+    fontWeight: 700,
+    flex: 1
   };
 
   const quickCard = {
-    textDecoration: "none", color: isDark ? "#E8EEF8" : "#102B59",
+    textDecoration: "none",
+    color: isDark ? "#E8EEF8" : "#102B59",
     background: isDark ? "linear-gradient(145deg, #202D40, #172233)" : "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
     border: isDark ? "1px solid #34445B" : "1px solid rgba(190,215,250,0.75)",
-    borderRadius: 25, padding: "18px 14px", minHeight: 155,
+    borderRadius: 25,
+    padding: "18px 14px",
+    minHeight: 155,
     boxShadow: isDark ? "0 12px 25px rgba(0,0,0,0.22)" : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
-    display: "flex", flexDirection: "column" as const, justifyContent: "center", gap: 10, position: "relative" as const, overflow: "hidden"
+    display: "flex",
+    flexDirection: "column" as const,
+    justifyContent: "center",
+    gap: 10,
+    position: "relative" as const,
+    overflow: "hidden"
   };
 
   if (!ready) return <SkeletonLoader />;
 
   return (
     <main style={{
-      minHeight: "100vh", paddingBottom: 120,
-      background: isDark ? `radial-gradient(ellipse at 5% 5%, rgba(35,95,180,0.16), transparent 35%), radial-gradient(ellipse at 95% 35%, rgba(60,100,180,0.10), transparent 35%), linear-gradient(145deg, #101722 0%, #151F2D 48%, #101722 100%)` : `radial-gradient(ellipse at 5% 5%, rgba(65,150,255,0.20), transparent 35%), radial-gradient(ellipse at 95% 35%, rgba(100,150,255,0.14), transparent 35%), linear-gradient(145deg, #EAF3FF 0%, #F5F9FF 48%, #E5F0FF 100%)`,
-      color: isDark ? "#E8EEF8" : "#102B59", fontFamily: "Arial, Helvetica, sans-serif", position: "relative", overflowX: "hidden"
+      minHeight: "100vh",
+      paddingBottom: 120,
+      background: isDark
+        ? `radial-gradient(ellipse at 5% 5%, rgba(35,95,180,0.16), transparent 35%), radial-gradient(ellipse at 95% 35%, rgba(60,100,180,0.10), transparent 35%), linear-gradient(145deg, #101722 0%, #151F2D 48%, #101722 100%)`
+        : `radial-gradient(ellipse at 5% 5%, rgba(65,150,255,0.20), transparent 35%), radial-gradient(ellipse at 95% 35%, rgba(100,150,255,0.14), transparent 35%), linear-gradient(145deg, #EAF3FF 0%, #F5F9FF 48%, #E5F0FF 100%)`,
+      color: isDark ? "#E8EEF8" : "#102B59",
+      fontFamily: "Arial, Helvetica, sans-serif",
+      position: "relative",
+      overflowX: "hidden"
     }}>
 
       <style>{`
@@ -114,11 +182,17 @@ export default function DashboardPage() {
         }
       `}</style>
 
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 230, background: isDark ? "linear-gradient(125deg, rgba(80,120,180,0.10), rgba(75,155,255,0.04))" : "linear-gradient(125deg, rgba(255,255,255,0.65), rgba(75,155,255,0.12))", clipPath: "polygon(0 0, 100% 0, 100% 55%, 55% 100%, 0 55%)", pointerEvents: "none" }} />
+      <div style={{
+        position: "absolute", top: 0, left: 0, right: 0, height: 230,
+        background: isDark ? "linear-gradient(125deg, rgba(80,120,180,0.10), rgba(75,155,255,0.04))" : "linear-gradient(125deg, rgba(255,255,255,0.65), rgba(75,155,255,0.12))",
+        clipPath: "polygon(0 0, 100% 0, 100% 55%, 55% 100%, 0 55%)",
+        pointerEvents: "none"
+      }} />
 
       <header style={{
         position: "relative", zIndex: 1, padding: "22px 5%", display: "flex", justifyContent: "space-between", alignItems: "center",
-        background: isDark ? "rgba(20,29,43,0.78)" : "rgba(255,255,255,0.60)", borderBottom: isDark ? "1px solid #303D50" : "1px solid rgba(190,210,240,0.65)",
+        background: isDark ? "rgba(20,29,43,0.78)" : "rgba(255,255,255,0.60)",
+        borderBottom: isDark ? "1px solid #303D50" : "1px solid rgba(190,210,240,0.65)",
         backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)"
       }}>
         <Link href="/profile" style={{ display: "flex", alignItems: "center", gap: 12, textDecoration: "none", minWidth: 0 }}>
@@ -133,15 +207,29 @@ export default function DashboardPage() {
 
           <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
             <div style={{ color: isDark ? "#A9B8CC" : "#526D96", fontSize: 12 }}>Bienvenido</div>
-            <div style={{ color: isDark ? "#F1F5FB" : "#102B59", fontSize: 19, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 160 }}>{username}</div>
+
+            <div style={{ color: isDark ? "#F1F5FB" : "#102B59", fontSize: 19, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 160 }}>
+              {username}
+            </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 5, background: "linear-gradient(90deg, #168DFF, #0754CF)", color: "#FFFFFF", padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5 }}>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="#FFD700"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg> CUENTA SG INVEST
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="#FFD700"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
+                CUENTA SG INVEST
               </div>
+
               {equippedBadge && (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: isDark ? "rgba(255, 215, 0, 0.15)" : "rgba(255, 215, 0, 0.25)", border: "1px solid #FFD700", color: isDark ? "#FFD700" : "#B45309", padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, animation: "badgePulse 2s infinite" }}>
-                  <span style={{ fontSize: 11 }}>{equippedBadge.icon}</span> {equippedBadge.name.toUpperCase()}
+                <div style={{
+                  display: "inline-flex", alignItems: "center", gap: 4,
+                  background: isDark ? "rgba(255, 215, 0, 0.15)" : "rgba(255, 215, 0, 0.25)",
+                  border: "1px solid #FFD700",
+                  color: isDark ? "#FFD700" : "#B45309",
+                  padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5,
+                  animation: "badgePulse 2s infinite",
+                  textShadow: isDark ? "0 0 5px rgba(255,215,0,0.5)" : "none"
+                }}>
+                  <span style={{ fontSize: 11 }}>{equippedBadge.icon}</span>
+                  {equippedBadge.name.toUpperCase()}
                 </div>
               )}
             </div>
@@ -149,13 +237,22 @@ export default function DashboardPage() {
         </Link>
 
         <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
-          <button onClick={toggleTheme} style={{ width: 48, height: 48, borderRadius: 17, border: isDark ? "1px solid #394A62" : "1px solid #FFFFFF", background: isDark ? "#202D40" : "rgba(255,255,255,0.95)", color: isDark ? "#FFD76A" : "#1762D5", fontSize: 23, cursor: "pointer", display: "grid", placeItems: "center" }}>{isDark ? "☀️" : "🌙"}</button>
-          <button onClick={() => router.push("/notifications")} style={{ width: 48, height: 48, borderRadius: 17, border: isDark ? "1px solid #394A62" : "1px solid #FFFFFF", background: isDark ? "#202D40" : "rgba(255,255,255,0.95)", color: isDark ? "#A9C9FF" : "#1762d5", fontSize: 22, cursor: "pointer", display: "grid", placeItems: "center" }}>🔔</button>
+          <button type="button" aria-label={isDark ? "Activar modo claro" : "Activar modo oscuro"} onClick={toggleTheme}
+            style={{ width: 48, height: 48, borderRadius: 17, border: isDark ? "1px solid #394A62" : "1px solid #FFFFFF", background: isDark ? "#202D40" : "rgba(255,255,255,0.95)", color: isDark ? "#FFD76A" : "#1762D5", fontSize: 23, cursor: "pointer", boxShadow: isDark ? "0 6px 18px rgba(0,0,0,0.22)" : "0 6px 18px rgba(30,90,180,0.10)", display: "grid", placeItems: "center", transition: "all 0.2s ease" }}>
+            {isDark ? "☀️" : "🌙"}
+          </button>
+          <button type="button" aria-label="Notificaciones" onClick={() => router.push("/notifications")}
+            style={{ width: 48, height: 48, flexShrink: 0, borderRadius: 17, border: isDark ? "1px solid #394A62" : "1px solid #FFFFFF", background: isDark ? "#202D40" : "rgba(255,255,255,0.95)", color: isDark ? "#A9C9FF" : "#1762d5", fontSize: 22, cursor: "pointer", boxShadow: isDark ? "0 6px 18px rgba(0,0,0,0.22)" : "0 6px 18px rgba(30,90,180,0.10)", position: "relative", display: "grid", placeItems: "center" }}>
+            🔔
+            {hasNotifications && (
+              <span style={{ position: "absolute", top: 8, right: 8, width: 10, height: 10, borderRadius: "50%", background: "#FF3B30", border: isDark ? "2px solid #202D40" : "2px solid #FFFFFF" }} />
+            )}
+          </button>
         </div>
       </header>
 
       <section style={{ maxWidth: 1000, margin: "auto", padding: "28px 5% 30px", position: "relative", zIndex: 1 }}>
-        <div style={{ padding: "27px 23px 20px", borderRadius: 30, color: "#FFFFFF", background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)", boxShadow: "0 20px 45px rgba(20,75,160,0.28), inset 0 1px 0 rgba(255,255,255,0.22)", position: "relative", overflow: "hidden" }}>
+        <div style={{ marginTop: 5, padding: "27px 23px 20px", borderRadius: 30, color: "#FFFFFF", background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)", boxShadow: "0 20px 45px rgba(20,75,160,0.28), inset 0 1px 0 rgba(255,255,255,0.22)", position: "relative", overflow: "hidden" }}>
           <div style={{ position: "absolute", width: 240, height: 240, borderRadius: "50%", background: "rgba(0,153,255,0.16)", right: -100, top: -110, pointerEvents: "none" }} />
           <div style={{ position: "absolute", width: 170, height: 170, borderRadius: "50%", background: "rgba(0,190,255,0.10)", right: 25, bottom: -120, pointerEvents: "none" }} />
 
@@ -317,4 +414,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-        }
+    }
