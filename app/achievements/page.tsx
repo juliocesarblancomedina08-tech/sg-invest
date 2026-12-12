@@ -91,26 +91,29 @@ export default function AchievementsPage() {
   };
 
   const openChest = async () => {
+    if (!activeChestId) return;
     setIsOpening(true);
+    
+    // LLAMADA REAL A SUPABASE PARA CALCULAR EL PREMIO
+    const { data, error } = await supabase.rpc("sg_open_loot_box", { p_achievement_code: activeChestId });
+
     setTimeout(async () => {
-      const roll = Math.random() * 100;
-      let prize = { title: "", color: "", icon: "" };
-      if (roll < 15) prize = { title: "0.5 SC", color: "#10B981", icon: "💰" };
-      else if (roll < 35) prize = { title: "1.0 SC", color: "#10B981", icon: "💰" };
-      else if (roll < 50) prize = { title: "2.0 SC", color: "#3B82F6", icon: "💎" };
-      else if (roll < 70) prize = { title: "Multiplicador x1.2", color: "#8B5CF6", icon: "⚡" };
-      else if (roll < 88) prize = { title: "Escudo de Pérdida", color: "#F59E0B", icon: "🛡️" };
-      else if (roll < 98) prize = { title: "Multiplicador x1.5", color: "#EC4899", icon: "🔥" };
-      else prize = { title: "5.0 SC", color: "#FFD700", icon: "👑" };
+      if (error || data?.error) {
+        setChestPrize({ title: "Error al abrir", color: "#DC2626", icon: "⚠️" });
+      } else {
+        // Usar el premio que dictó Supabase
+        let icon = "💰";
+        let color = "#10B981";
+        
+        if (data.prize_name.includes("Multiplicador")) { icon = "⚡"; color = "#8B5CF6"; }
+        else if (data.prize_name.includes("Escudo")) { icon = "🛡️"; color = "#F59E0B"; }
+        else if (data.prize_name.includes("5.0")) { icon = "👑"; color = "#FFD700"; }
+        else if (data.prize_name.includes("2.0")) { icon = "💎"; color = "#3B82F6"; }
 
-      setChestPrize(prize);
-      setIsOpening(false);
-
-      // Marcar el cofre como reclamado en Supabase
-      if (activeChestId) {
-        await supabase.rpc("sg_claim_achievement", { p_achievement_code: activeChestId });
+        setChestPrize({ title: data.prize_name, color: color, icon: icon });
         await loadAchievements();
       }
+      setIsOpening(false);
     }, 2000);
   };
 
@@ -126,6 +129,7 @@ export default function AchievementsPage() {
   const getIcon = (type: string, status: AchievementStatus) => {
     const isLocked = status === "locked";
     
+    // INSIGNIA NOVATO
     if (type === "novato") {
       return (
         <div style={{ width: 55, height: 55, borderRadius: "50%", background: isLocked ? (isDark ? "#2A1B1F" : "#F1F5F9") : "linear-gradient(135deg, #B45309, #78350F)", display: "grid", placeItems: "center", border: isLocked ? "2px dashed #4A2B33" : "2px solid #FCD34D", boxShadow: isLocked ? "none" : "0 0 15px rgba(180, 83, 9, 0.4)" }}>
@@ -134,6 +138,7 @@ export default function AchievementsPage() {
       );
     }
 
+    // INSIGNIA PRO TRADER
     if (type === "pro_trader") {
       return (
         <div style={{ width: 55, height: 55, borderRadius: 16, background: isLocked ? (isDark ? "#2A2A1F" : "#F1F5F9") : "linear-gradient(135deg, #FCD34D, #B45309, #FCD34D)", display: "grid", placeItems: "center", border: isLocked ? "2px dashed #4D3E1D" : "2px solid #FFFFFF", boxShadow: isLocked ? "none" : "0 0 20px rgba(252, 211, 77, 0.5)" }}>
@@ -142,6 +147,7 @@ export default function AchievementsPage() {
       );
     }
 
+    // ICONOS NORMALES
     const color = isLocked ? (isDark ? "#475569" : "#CBD5E1") : "#FFFFFF";
     const bgColor = isLocked ? (isDark ? "rgba(71, 85, 105, 0.2)" : "#F1F5F9") :
       type === "trade" ? "linear-gradient(135deg, #10B981, #047857)" :
@@ -261,4 +267,4 @@ export default function AchievementsPage() {
       )}
     </main>
   );
-  }
+}
