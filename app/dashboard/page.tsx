@@ -19,7 +19,7 @@ export default function DashboardPage() {
   const [walletError, setWalletError] = useState("");
   const [hasNotifications, setHasNotifications] = useState(false);
 
-  // Estado para la insignia equipada
+  // Estado para la insignia equipada. Inicia en null (sin insignia).
   const [equippedBadge, setEquippedBadge] = useState<{ name: string; icon: string } | null>(null);
 
   const loadWallet = useCallback(async (userId: string) => {
@@ -80,10 +80,11 @@ export default function DashboardPage() {
         "3": { name: "Bots", icon: "🤖" }
       };
       
+      // CORRECCIÓN: Solo se equipa si existe en localStorage, de lo contrario se queda en null
       if (savedBadgeId && badgesData[savedBadgeId]) {
         setEquippedBadge(badgesData[savedBadgeId]);
       } else {
-        setEquippedBadge(badgesData["1"]); // Insignia por defecto
+        setEquippedBadge(null); 
       }
 
       if (!active) return;
@@ -206,7 +207,7 @@ export default function DashboardPage() {
                 CUENTA SG INVEST
               </div>
 
-              {/* INSIGNIA EQUIPADA CON ANIMACIÓN */}
+              {/* INSIGNIA EQUIPADA CON ANIMACIÓN (Solo aparece si equippedBadge no es null) */}
               {equippedBadge && (
                 <div style={{
                   display: "inline-flex", alignItems: "center", gap: 4,
@@ -404,4 +405,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-  }
+        }
