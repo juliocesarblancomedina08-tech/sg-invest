@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
 import { useTheme } from "../../theme-provider";
@@ -34,6 +34,81 @@ function shortMoney(value: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
   }).format(value);
+}
+
+function TradingChart({ isDark }: { isDark: boolean }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    container.innerHTML = "";
+
+    const widgetContainer = document.createElement("div");
+    widgetContainer.className = "tradingview-widget-container";
+    widgetContainer.style.width = "100%";
+    widgetContainer.style.height = "100%";
+
+    const widget = document.createElement("div");
+    widget.className = "tradingview-widget-container__widget";
+    widget.style.width = "100%";
+    widget.style.height = "100%";
+
+    const script = document.createElement("script");
+    script.src =
+      "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+    script.type = "text/javascript";
+    script.async = true;
+
+    script.textContent = JSON.stringify({
+      autosize: true,
+      symbol: "BINANCE:BTCUSDT",
+      interval: "1",
+      timezone: "Etc/UTC",
+      theme: isDark ? "dark" : "light",
+      style: "1",
+      locale: "es",
+      backgroundColor: isDark ? "#101722" : "#FFFFFF",
+      gridColor: isDark
+        ? "rgba(255,255,255,0.06)"
+        : "rgba(0,0,0,0.06)",
+      allow_symbol_change: false,
+      calendar: false,
+      details: false,
+      hide_side_toolbar: true,
+      hide_top_toolbar: false,
+      hide_legend: false,
+      hide_volume: false,
+      withdateranges: true,
+      save_image: false,
+      support_host: "https://www.tradingview.com",
+      studies: [
+        "Volume@tv-basicstudies",
+        "RSI@tv-basicstudies",
+        "MASimple@tv-basicstudies",
+      ],
+    });
+
+    widgetContainer.appendChild(widget);
+    widgetContainer.appendChild(script);
+    container.appendChild(widgetContainer);
+
+    return () => {
+      container.innerHTML = "";
+    };
+  }, [isDark]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        width: "100%",
+        height: 440,
+        background: "#101722",
+      }}
+    />
+  );
 }
 
 export default function TradingPage() {
@@ -76,7 +151,7 @@ export default function TradingPage() {
     const data = await response.json();
 
     if (!response.ok || !data.success) {
-      throw new Error(data.error || "No se pudo obtener el precio BTC/USDT");
+      throw new Error(data.error || "No se pudo obtener BTC/USDT.");
     }
 
     setPrice(Number(data.price));
@@ -105,22 +180,26 @@ export default function TradingPage() {
       throw new Error("No se pudo consultar la billetera trading.");
     }
 
-    setBalance(Number(walletResult.data?.balance || 0));
+    if (!positionsResponse.ok) {
+      throw new Error("No se pudieron consultar las posiciones.");
+    }
 
     const positionsData = await positionsResponse.json();
 
-    if (!positionsResponse.ok || !positionsData.success) {
+    if (!positionsData.success) {
       throw new Error(
-        positionsData.error || "No se pudieron cargar las posiciones."
+        positionsData.error || "Error cargando las posiciones."
       );
     }
 
+    setBalance(Number(walletResult.data?.balance || 0));
     setPositions(positionsData.positions || []);
   }, [getToken]);
 
   const refresh = useCallback(async () => {
     try {
       await Promise.all([loadPrice(), loadAccount()]);
+      setError("");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error actualizando Trading."
@@ -139,6 +218,7 @@ export default function TradingPage() {
   }, [refresh]);
 
   const marginNumber = Number(margin);
+
   const validMargin =
     Number.isFinite(marginNumber) &&
     marginNumber > 0 &&
@@ -151,11 +231,9 @@ export default function TradingPage() {
   const estimatedLiquidation = useMemo(() => {
     if (!price) return 0;
 
-    const rate = 0.005;
-
     return side === "long"
-      ? price * (1 - (0.995 / leverage))
-      : price * (1 + (0.995 / leverage));
+      ? price * (1 - 0.995 / leverage)
+      : price * (1 + 0.995 / leverage);
   }, [price, side, leverage]);
 
   function unrealizedPnl(position: Position) {
@@ -178,7 +256,7 @@ export default function TradingPage() {
     }
 
     if (totalRequired > balance) {
-      setError("No tienes saldo suficiente para el margen y la comisión.");
+      setError("Saldo insuficiente para margen y comisión.");
       return;
     }
 
@@ -190,7 +268,7 @@ export default function TradingPage() {
     const confirmed = window.confirm(
       `¿Confirmas abrir ${side.toUpperCase()} con ${leverage}x?\n\n` +
         `Margen: ${shortMoney(marginNumber)} SC\n` +
-        `Valor de posición: ${shortMoney(positionValue)} SC\n` +
+        `Valor: ${shortMoney(positionValue)} SC\n` +
         `Comisión: ${shortMoney(openingFee)} SC`
     );
 
@@ -236,11 +314,9 @@ export default function TradingPage() {
     setError("");
     setMessage("");
 
-    const confirmed = window.confirm(
-      "¿Estás seguro de cerrar esta posición al precio actual?"
-    );
-
-    if (!confirmed) return;
+    if (!window.confirm("¿Cerrar esta posición al precio actual?")) {
+      return;
+    }
 
     setClosingId(positionId);
 
@@ -279,7 +355,7 @@ export default function TradingPage() {
     <main
       style={{
         minHeight: "100vh",
-        padding: "22px 15px 45px",
+        padding: "16px 12px 40px",
         background: isDark
           ? "linear-gradient(145deg,#101722,#17243A)"
           : "linear-gradient(145deg,#EAF5FF,#DCEBFF)",
@@ -287,7 +363,7 @@ export default function TradingPage() {
         fontFamily: "Arial,Helvetica,sans-serif",
       }}
     >
-      <div style={{ maxWidth: 650, margin: "0 auto" }}>
+      <div style={{ maxWidth: 750, margin: "0 auto" }}>
         <Link
           href="/investments"
           style={{
@@ -303,83 +379,130 @@ export default function TradingPage() {
           ← Volver a inversiones
         </Link>
 
-        <header style={{ margin: "25px 0" }}>
-          <h1 style={{ fontSize: 32, margin: 0, fontWeight: 900 }}>
-            TRADING
+        <header style={{ margin: "22px 0 16px" }}>
+          <h1 style={{ fontSize: 29, margin: 0, fontWeight: 900 }}>
+            BTCUSDT <span style={{ fontSize: 15 }}>PERPETUO</span>
           </h1>
-          <p style={{ color: muted, fontSize: 14 }}>
-            Futuros simulados BTC/USDT · Margen aislado
+          <p style={{ color: muted, fontSize: 13, marginTop: 7 }}>
+            Futuros simulados · Margen aislado
           </p>
         </header>
 
+        {/* GRÁFICA EN TIEMPO REAL */}
         <section
           style={{
-            padding: 22,
-            borderRadius: 22,
+            overflow: "hidden",
+            borderRadius: 17,
+            background: "#101722",
+            border: `1px solid ${border}`,
+            marginBottom: 18,
+          }}
+        >
+          <div
+            style={{
+              padding: "13px 15px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              background: "#101722",
+              color: "#FFFFFF",
+            }}
+          >
+            <strong>BTC/USDT · Gráfico en vivo</strong>
+            <span style={{ fontSize: 11, color: "#26C98B" }}>
+              ● MERCADO
+            </span>
+          </div>
+
+          <TradingChart isDark={isDark} />
+
+          <div
+            style={{
+              padding: 10,
+              color: "#A9B8CC",
+              fontSize: 10,
+              background: "#101722",
+              textAlign: "center",
+            }}
+          >
+            Gráfica proporcionada por TradingView.
+          </div>
+        </section>
+
+        {/* PRECIO Y BILLETERA */}
+        <section
+          style={{
+            padding: 20,
+            borderRadius: 20,
             background: panel,
             border: `1px solid ${border}`,
             marginBottom: 18,
           }}
         >
-          <div style={{ color: muted, fontSize: 13 }}>
+          <div style={{ color: muted, fontSize: 12 }}>
             PRECIO BTC/USDT
           </div>
 
-          <div
-            style={{
-              fontSize: 31,
-              fontWeight: 900,
-              marginTop: 8,
-            }}
-          >
+          <div style={{ fontSize: 29, fontWeight: 900, marginTop: 7 }}>
             {price > 0 ? `$${money(price)}` : "Cargando..."}
           </div>
 
-          <div style={{ color: muted, fontSize: 12, marginTop: 6 }}>
-            Fuente: {source || "Conectando"}
+          <div style={{ color: muted, fontSize: 11, marginTop: 5 }}>
+            Fuente de operaciones: {source || "Conectando"}
           </div>
 
           <div
             style={{
-              marginTop: 20,
-              paddingTop: 17,
+              marginTop: 18,
+              paddingTop: 16,
               borderTop: `1px solid ${border}`,
             }}
           >
-            <div style={{ color: muted, fontSize: 13 }}>
+            <div style={{ color: muted, fontSize: 12 }}>
               BILLETERA TRADING
             </div>
-            <div style={{ fontSize: 25, fontWeight: 900, marginTop: 6 }}>
+            <div style={{ fontSize: 24, fontWeight: 900, marginTop: 5 }}>
               {shortMoney(balance)} SC
             </div>
-            <div style={{ color: muted, fontSize: 12 }}>
-              Solo se utiliza esta billetera para operar.
+            <div style={{ color: muted, fontSize: 11 }}>
+              Saldo disponible para operar.
             </div>
           </div>
         </section>
 
+        {/* FORMULARIO DE OPERACIÓN */}
         <section
           style={{
-            padding: 22,
-            borderRadius: 22,
+            padding: 20,
+            borderRadius: 20,
             background: panel,
             border: `1px solid ${border}`,
             marginBottom: 18,
           }}
         >
-          <h2 style={{ margin: "0 0 18px", fontSize: 21 }}>
+          <h2 style={{ margin: "0 0 17px", fontSize: 21 }}>
             Abrir posición
           </h2>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 10,
+            }}
+          >
             <button
               type="button"
               onClick={() => setSide("long")}
               style={{
                 padding: 15,
-                borderRadius: 13,
-                border: side === "long" ? "2px solid #00B879" : `1px solid ${border}`,
-                background: side === "long" ? "#087B53" : isDark ? "#26364A" : "#EDF4FC",
+                borderRadius: 12,
+                border: side === "long"
+                  ? "2px solid #00B879"
+                  : `1px solid ${border}`,
+                background: side === "long"
+                  ? "#087B53"
+                  : isDark ? "#26364A" : "#EDF4FC",
                 color: side === "long" ? "#fff" : textColor,
                 fontWeight: 900,
                 fontSize: 16,
@@ -393,9 +516,13 @@ export default function TradingPage() {
               onClick={() => setSide("short")}
               style={{
                 padding: 15,
-                borderRadius: 13,
-                border: side === "short" ? "2px solid #FF6464" : `1px solid ${border}`,
-                background: side === "short" ? "#B83242" : isDark ? "#26364A" : "#EDF4FC",
+                borderRadius: 12,
+                border: side === "short"
+                  ? "2px solid #FF6464"
+                  : `1px solid ${border}`,
+                background: side === "short"
+                  ? "#B83242"
+                  : isDark ? "#26364A" : "#EDF4FC",
                 color: side === "short" ? "#fff" : textColor,
                 fontWeight: 900,
                 fontSize: 16,
@@ -425,8 +552,12 @@ export default function TradingPage() {
                 style={{
                   padding: 12,
                   borderRadius: 10,
-                  border: leverage === item ? "2px solid #168AFF" : `1px solid ${border}`,
-                  background: leverage === item ? "#1268DC" : isDark ? "#26364A" : "#EDF4FC",
+                  border: leverage === item
+                    ? "2px solid #168AFF"
+                    : `1px solid ${border}`,
+                  background: leverage === item
+                    ? "#1268DC"
+                    : isDark ? "#26364A" : "#EDF4FC",
                   color: leverage === item ? "#fff" : textColor,
                   fontWeight: 900,
                 }}
@@ -486,15 +617,25 @@ export default function TradingPage() {
               <strong>{shortMoney(totalRequired)} SC</strong>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <span>Precio estimado liquidación</span>
-              <strong>{estimatedLiquidation ? `$${money(estimatedLiquidation)}` : "—"}</strong>
+              <strong>
+                {estimatedLiquidation
+                  ? `$${money(estimatedLiquidation)}`
+                  : "—"}
+              </strong>
             </div>
           </div>
 
           <button
             type="button"
-            disabled={opening || loading || !validMargin || totalRequired > balance || !price}
+            disabled={
+              opening ||
+              loading ||
+              !validMargin ||
+              totalRequired > balance ||
+              !price
+            }
             onClick={openPosition}
             style={{
               width: "100%",
@@ -506,12 +647,17 @@ export default function TradingPage() {
               color: "#fff",
               fontSize: 16,
               fontWeight: 900,
-              opacity: opening || loading || !validMargin || totalRequired > balance || !price ? 0.5 : 1,
+              opacity:
+                opening ||
+                loading ||
+                !validMargin ||
+                totalRequired > balance ||
+                !price
+                  ? 0.5
+                  : 1,
             }}
           >
-            {opening
-              ? "Abriendo..."
-              : `ABRIR ${side.toUpperCase()}`}
+            {opening ? "Abriendo..." : `ABRIR ${side.toUpperCase()}`}
           </button>
         </section>
 
@@ -545,6 +691,7 @@ export default function TradingPage() {
           </div>
         )}
 
+        {/* POSICIONES ABIERTAS */}
         <section>
           <h2 style={{ fontSize: 21, marginBottom: 15 }}>
             Posiciones abiertas ({positions.length})
@@ -584,11 +731,9 @@ export default function TradingPage() {
                         BTC/USDT · {position.side.toUpperCase()}
                       </strong>
 
-                      <strong
-                        style={{
-                          color: position.side === "long" ? "#00B879" : "#F05A67",
-                        }}
-                      >
+                      <strong style={{
+                        color: position.side === "long" ? "#00B879" : "#F05A67",
+                      }}>
                         {position.leverage}x
                       </strong>
                     </div>
@@ -638,7 +783,9 @@ export default function TradingPage() {
                         opacity: closingId === position.id ? 0.5 : 1,
                       }}
                     >
-                      {closingId === position.id ? "Cerrando..." : "CERRAR POSICIÓN"}
+                      {closingId === position.id
+                        ? "Cerrando..."
+                        : "CERRAR POSICIÓN"}
                     </button>
                   </article>
                 );
