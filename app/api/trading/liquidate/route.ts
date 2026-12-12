@@ -5,8 +5,10 @@ import { supabaseAdmin } from "../../../../lib/supabase-admin";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-async function getBitcoinPrice(): Promise<number> {
-  // Fuente principal: Binance BTC/USDT
+async function getBitcoinPrice(): Promise<{
+  price: number;
+  source: string;
+}> {
   try {
     const response = await fetch(
       "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT",
@@ -18,14 +20,13 @@ async function getBitcoinPrice(): Promise<number> {
       const price = Number(data.price);
 
       if (Number.isFinite(price) && price > 0) {
-        return price;
+        return { price, source: "Binance" };
       }
     }
-  } catch {
-    // Continúa con Coinbase.
+  } catch (error) {
+    console.error("[TRADING LIQUIDATION] Binance falló:", error);
   }
 
-  // Alternativa: Coinbase BTC-USDT
   const response = await fetch(
     "https://api.exchange.coinbase.com/products/BTC-USDT/ticker",
     { cache: "no-store" }
@@ -42,7 +43,7 @@ async function getBitcoinPrice(): Promise<number> {
     throw new Error("Precio BTC/USDT inválido");
   }
 
-  return price;
+  return { price, source: "Coinbase" };
 }
 
 export async function GET(request: NextRequest) {
@@ -50,6 +51,8 @@ export async function GET(request: NextRequest) {
   const authorization = request.headers.get("authorization");
 
   if (!secret || authorization !== `Bearer ${secret}`) {
+    console.warn("[TRADING LIQUIDATION] Solicitud no autorizada");
+
     return NextResponse.json(
       { success: false, message: "No autorizado" },
       { status: 401 }
@@ -57,7 +60,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const price = await getBitcoinPrice();
+    const { price, source } = await getBitcoinPrice();
+
+    console.log("[TRADING LIQUIDATION] Inicio:", {
+      price,
+      source,
+      timestamp: new Date().toISOString(),
+    });
 
     const { data: positions, error: positionsError } =
       await supabaseAdmin
@@ -73,6 +82,11 @@ export async function GET(request: NextRequest) {
     let checked = 0;
     const errors: string[] = [];
 
+    console.log(
+      "[TRADING LIQUIDATION] Posiciones abiertas:",
+      positions?.length ?? 0
+    );
+
     for (const position of positions ?? []) {
       const { data, error } = await supabaseAdmin.rpc(
         "sg_futures_liquidate_position",
@@ -84,6 +98,12 @@ export async function GET(request: NextRequest) {
 
       if (error) {
         errors.push(`${position.id}: ${error.message}`);
+
+        console.error("[TRADING LIQUIDATION] Error:", {
+          position_id: position.id,
+          error: error.message,
+        });
+
         continue;
       }
 
@@ -91,19 +111,30 @@ export async function GET(request: NextRequest) {
 
       if (data?.liquidated === true) {
         liquidated++;
+
+        console.warn("[TRADING LIQUIDATION] POSICIÓN LIQUIDADA:", {
+          position_id: position.id,
+          price,
+          margin: data.liquidated_margin,
+        });
       }
     }
 
-    return NextResponse.json({
+    const result = {
       success: errors.length === 0,
       price,
+      source,
       checked,
       liquidated,
       errors,
       timestamp: new Date().toISOString(),
-    });
+    };
+
+    console.log("[TRADING LIQUIDATION] Resultado final:", result);
+
+    return NextResponse.json(result);
   } catch (error) {
-    console.error("Error en motor de liquidación:", error);
+    console.error("[TRADING LIQUIDATION] ERROR GENERAL:", error);
 
     return NextResponse.json(
       {
