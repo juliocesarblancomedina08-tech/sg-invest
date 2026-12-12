@@ -1,6 +1,7 @@
 "use client";
 
-import { useTheme } from "../../theme-provider";
+// CORRECCIÓN: Se agregó un punto más a la ruta (../../../) porque estamos más adentro en las carpetas
+import { useTheme } from "../../../theme-provider";
 import { useRouter } from "next/navigation";
 
 export default function PublicProfilePage() {
@@ -68,4 +69,4 @@ export default function PublicProfilePage() {
       </div>
     </main>
   );
-      }
+        }
