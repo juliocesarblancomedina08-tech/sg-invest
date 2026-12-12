@@ -11,6 +11,7 @@ type FriendResult = {
   id: string;
   username: string;
   public_id: string;
+  avatar_url: string | null; // AGREGADO: Para mostrar la foto en la búsqueda
   equipped_badge_code: string | null;
 };
 
@@ -78,9 +79,10 @@ export default function FriendsPage() {
     setMessage("");
     setRequestStatus("none");
 
+    // AGREGADO: avatar_url en la consulta
     const { data, error } = await supabase
       .from("sg_profiles")
-      .select("id, username, public_id, equipped_badge_code")
+      .select("id, username, public_id, avatar_url, equipped_badge_code")
       .eq("public_id", searchQuery.trim().toUpperCase())
       .single();
 
@@ -123,14 +125,12 @@ export default function FriendsPage() {
     if (!searchResult || !userId) return;
     setMessage("Enviando solicitud...");
 
-    // 1. Borrar solicitud anterior si existe (Ahora sí tenemos permiso)
     await supabase
       .from("sg_friend_requests")
       .delete()
       .eq("sender_id", userId)
       .eq("receiver_id", searchResult.id);
 
-    // 2. Insertar nueva solicitud
     const { error } = await supabase.from("sg_friend_requests").insert({
       sender_id: userId,
       receiver_id: searchResult.id,
@@ -138,7 +138,7 @@ export default function FriendsPage() {
     });
 
     if (error) {
-      console.error("Error de Supabase:", error); // Para debug
+      console.error("Error de Supabase:", error);
       setMessage("Error al enviar solicitud. Revisa la consola.");
     } else {
       setMessage("¡Solicitud enviada con éxito!");
@@ -189,7 +189,15 @@ export default function FriendsPage() {
             <h3 style={{ fontSize: 18, fontWeight: 900, color: isDark ? "#E8EEF8" : "#092b68", margin: "0 0 15px 0" }}>Resultado de búsqueda</h3>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
-                <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>{searchResult.username?.charAt(0).toUpperCase()}</div>
+                {/* CORRECCIÓN: Avatar en el resultado de búsqueda */}
+                <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18, overflow: "hidden" }}>
+                  {searchResult.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={searchResult.avatar_url} alt={searchResult.username} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    searchResult.username?.charAt(0).toUpperCase()
+                  )}
+                </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>{searchResult.username}</h4>
                   {badgeInfo && <span className="badge-glow" style={{ fontSize: 11, fontWeight: 700 }}>{badgeInfo.icon} {badgeInfo.name}</span>}
@@ -222,7 +230,15 @@ export default function FriendsPage() {
             <div style={{ display: "grid", gap: 10 }}>
               {myFriends.map(friend => (
                 <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 15, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
-                  <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 16 }}>{friend.username?.charAt(0).toUpperCase()}</div>
+                  {/* CORRECCIÓN: Avatar real en la lista de amigos */}
+                  <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 16, overflow: "hidden" }}>
+                    {friend.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={friend.avatar_url} alt={friend.username} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      friend.username?.charAt(0).toUpperCase()
+                    )}
+                  </div>
                   <span style={{ flex: 1, fontSize: 14, fontWeight: 800, color: isDark ? "#E8EEF8" : "#102d5c" }}>{friend.username}</span>
                   <Link href={`/users/${friend.id}`} style={{ color: "#168aff", fontWeight: 900, fontSize: 12, textDecoration: "none" }}>Ver perfil →</Link>
                 </div>
@@ -242,4 +258,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-        }
+                                              }
