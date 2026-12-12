@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTheme } from "../../../theme-provider";
+// CORREGIDO: Dos puntos para llegar a app/theme-provider
+import { useTheme } from "../../theme-provider";
 import { useRouter } from "next/navigation";
-import { supabase } from "../../../lib/supabase";
+// CORREGIDO: Dos puntos para llegar a app/lib/supabase
+import { supabase } from "../../lib/supabase";
+// CORREGIDO: Dos puntos para llegar a app/components/SkeletonLoader
 import SkeletonLoader from "../../components/SkeletonLoader";
 
 export default function PublicProfilePage({ params }: { params: { id: string } }) {
@@ -117,4 +120,4 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
       </div>
     </main>
   );
-    }
+            }
