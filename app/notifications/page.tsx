@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
@@ -11,7 +10,6 @@ type RequestData = {
   id: string;
   sender_id: string;
   sender_name: string;
-  sender_avatar: string | null;
 };
 
 export default function NotificationsPage() {
@@ -24,7 +22,6 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
 
   const loadNotifications = async (uid: string) => {
-    // 1. Obtener solicitudes pendientes
     const { data: reqs } = await supabase
       .from("sg_friend_requests")
       .select("id, sender_id")
@@ -32,11 +29,10 @@ export default function NotificationsPage() {
       .eq("status", "pending");
 
     if (reqs && reqs.length > 0) {
-      // 2. Obtener los perfiles de los que envían
       const senderIds = reqs.map(r => r.sender_id);
       const { data: profiles } = await supabase
         .from("sg_profiles")
-        .select("id, username, avatar_url")
+        .select("id, username")
         .in("id", senderIds);
 
       if (profiles) {
@@ -45,12 +41,13 @@ export default function NotificationsPage() {
           return {
             id: req.id,
             sender_id: req.sender_id,
-            sender_name: profile?.username || "Usuario",
-            sender_avatar: profile?.avatar_url || null
+            sender_name: profile?.username || "Usuario"
           };
         });
         setRequests(formatted);
       }
+    } else {
+      setRequests([]);
     }
     setLoading(false);
   };
@@ -71,7 +68,6 @@ export default function NotificationsPage() {
       .update({ status: action })
       .eq("id", requestId);
 
-    // Recargar la lista
     loadNotifications(userId);
   };
 
@@ -81,8 +77,8 @@ export default function NotificationsPage() {
     <main style={{ minHeight: "100vh", padding: "25px 18px 40px", background: isDark ? "radial-gradient(ellipse at 80% 0%, rgba(35,95,180,0.16), transparent 40%), linear-gradient(145deg, #101722, #151F2D)" : "radial-gradient(ellipse at 80% 0%, rgba(74,160,255,0.3), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff)", color: isDark ? "#E8EEF8" : "#102d5c", fontFamily: "Arial, sans-serif" }}>
       <div style={{ maxWidth: 600, margin: "0 auto" }}>
         
-        <button onClick={() => router.back()} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 20, background: isDark ? "rgba(32,45,64,0.8)" : "rgba(255,255,255,0.8)", border: isDark ? "1px solid #394A62" : "1px solid #9AC2FF", color: isDark ? "#E8EEF8" : "#0751d8", fontWeight: 700, fontSize: 13, cursor: "pointer", marginBottom: 30 }}>
-          <span style={{ fontSize: 18 }}>←</span> Volver
+        <button onClick={() => router.push("/dashboard")} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 20, background: isDark ? "rgba(32,45,64,0.8)" : "rgba(255,255,255,0.8)", border: isDark ? "1px solid #394A62" : "1px solid #9AC2FF", color: isDark ? "#E8EEF8" : "#0751d8", fontWeight: 700, fontSize: 13, cursor: "pointer", marginBottom: 30 }}>
+          <span style={{ fontSize: 18 }}>←</span> Volver al Home
         </button>
 
         <header style={{ marginBottom: 28 }}>
@@ -122,4 +118,4 @@ export default function NotificationsPage() {
       </div>
     </main>
   );
-}
+        }
