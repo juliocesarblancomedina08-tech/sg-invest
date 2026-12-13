@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import "./home.css";
 
@@ -10,17 +9,20 @@ export default function HomePage() {
 
       <header className="header">
         <Link href="/" className="logo" aria-label="SG INVEST, inicio">
-          <span className="logo-icon">SG</span>
+          {/* 1. CAMBIO: Logo real en lugar del texto "SG" */}
+          <img 
+            src="/sg-invest-logo.png" 
+            alt="SG INVEST Logo" 
+            className="logo-icon" 
+            style={{ width: 45, height: 45, borderRadius: 12, objectFit: "cover" }} 
+          />
           <span>
             <strong>SG INVEST</strong>
             <small>SILVER COIN</small>
           </span>
         </Link>
 
-        <div className="demo-badge">
-          <span className="status-dot" />
-          ENTORNO DEMO
-        </div>
+        {/* 2. CAMBIO: El cartel de "ENTORNO DEMO" ha sido eliminado */}
       </header>
 
       <section className="hero">
@@ -120,4 +122,4 @@ export default function HomePage() {
       </footer>
     </main>
   );
-}
+        }
