@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
 import { useTheme } from "../../theme-provider";
@@ -34,9 +40,9 @@ const TIMEFRAMES = [
   { label: "1m", value: "1m" },
   { label: "5m", value: "5m" },
   { label: "15m", value: "15m" },
+  { label: "30m", value: "30m" },
   { label: "1H", value: "1h" },
   { label: "4H", value: "4h" },
-  { label: "1D", value: "1d" },
 ];
 
 function money(value: number) {
@@ -60,6 +66,8 @@ function TradingChart({
   timeframe,
   fullscreen,
   onToggleFullscreen,
+  showEMA,
+  onToggleEMA,
 }: {
   candles: Candle[];
   positions: Position[];
@@ -67,387 +75,397 @@ function TradingChart({
   timeframe: string;
   fullscreen: boolean;
   onToggleFullscreen: () => void;
+  showEMA: boolean;
+  onToggleEMA: () => void;
 }) {
-  const width = 1000;
-  const height = fullscreen ? 690 : 510;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<any>(null);
+  const candleSeriesRef = useRef<any>(null);
+  const volumeSeriesRef = useRef<any>(null);
+  const emaSeriesRef = useRef<any>(null);
+  const priceLinesRef = useRef<any[]>([]);
+  const [chartReady, setChartReady] = useState(false);
+  const [chartError, setChartError] = useState("");
 
-  const left = 18;
-  const right = 115;
-  const top = 28;
-  const chartBottom = fullscreen ? 490 : 350;
-  const volumeTop = chartBottom + 35;
-  const volumeBottom = height - 38;
+  useEffect(() => {
+    let cancelled = false;
+    let resizeObserver: ResizeObserver | null = null;
 
-  const chartWidth = width - left - right;
-  const chartHeight = chartBottom - top;
+    async function initializeChart() {
+      if (!containerRef.current) return;
 
-  const chartData = useMemo(
-    () => [...candles].sort((a, b) => a.time - b.time).slice(-100),
-    [candles]
-  );
+      try {
+        const library = await import("lightweight-charts");
 
-  const values = [
-    ...chartData.flatMap((c) => [c.high, c.low]),
-    ...(currentPrice > 0 ? [currentPrice] : []),
-  ].filter((v) => Number.isFinite(v) && v > 0);
+        if (cancelled || !containerRef.current) return;
 
-  if (chartData.length === 0 || values.length === 0) {
-    return (
-      <div
-        style={{
-          height: 350,
-          display: "grid",
-          placeItems: "center",
-          color: "#A9B8CC",
-          background: "#0B111A",
-        }}
-      >
-        Cargando gráfica del mercado...
-      </div>
-    );
-  }
+        const chart = library.createChart(containerRef.current, {
+          width: containerRef.current.clientWidth,
+          height: fullscreen
+            ? Math.max(window.innerHeight - 120, 300)
+            : 390,
+          layout: {
+            background: { color: "#0B111A" },
+            textColor: "#A9B8CC",
+            fontFamily: "Arial, sans-serif",
+          },
+          grid: {
+            vertLines: { color: "#1B283A" },
+            horzLines: { color: "#1B283A" },
+          },
+          crosshair: {
+            mode: library.CrosshairMode.Normal,
+          },
+          rightPriceScale: {
+            borderColor: "#34445B",
+            scaleMargins: {
+              top: 0.08,
+              bottom: 0.25,
+            },
+          },
+          timeScale: {
+            borderColor: "#34445B",
+            timeVisible: true,
+            secondsVisible: false,
+            rightOffset: 8,
+            barSpacing: 7,
+          },
+          handleScroll: {
+            mouseWheel: true,
+            pressedMouseMove: true,
+            horzTouchDrag: true,
+            vertTouchDrag: false,
+          },
+          handleScale: {
+            axisPressedMouseMove: true,
+            mouseWheel: true,
+            pinch: true,
+          },
+        });
 
-  const rawMin = Math.min(...values);
-  const rawMax = Math.max(...values);
-  const range = Math.max(rawMax - rawMin, rawMax * 0.001);
-  const padding = range * 0.13;
+        const candleSeries = chart.addSeries(
+          library.CandlestickSeries,
+          {
+            upColor: "#00C087",
+            downColor: "#F05A67",
+            borderUpColor: "#00C087",
+            borderDownColor: "#F05A67",
+            wickUpColor: "#00C087",
+            wickDownColor: "#F05A67",
+            priceLineVisible: true,
+            lastValueVisible: true,
+          }
+        );
 
-  const minPrice = rawMin - padding;
-  const maxPrice = rawMax + padding;
-  const priceRange = maxPrice - minPrice;
+        const volumeSeries = chart.addSeries(
+          library.HistogramSeries,
+          {
+            priceFormat: {
+              type: "volume",
+            },
+            priceScaleId: "",
+            lastValueVisible: false,
+            priceLineVisible: false,
+          }
+        );
 
-  const y = (price: number) =>
-    top + ((maxPrice - price) / priceRange) * chartHeight;
+        volumeSeries.priceScale().applyOptions({
+          scaleMargins: {
+            top: 0.82,
+            bottom: 0,
+          },
+        });
 
-  const candleStep = chartWidth / chartData.length;
-  const candleWidth = Math.max(3, Math.min(11, candleStep * 0.68));
+        const emaSeries = chart.addSeries(
+          library.LineSeries,
+          {
+            color: "#F5C451",
+            lineWidth: 2,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false,
+          }
+        );
 
-  const maxVolume = Math.max(
-    ...chartData.map((c) => c.volume),
-    1
-  );
+        chartRef.current = chart;
+        candleSeriesRef.current = candleSeries;
+        volumeSeriesRef.current = volumeSeries;
+        emaSeriesRef.current = emaSeries;
 
-  const levels = Array.from(
-    { length: 6 },
-    (_, i) => maxPrice - (priceRange * i) / 5
-  );
+        resizeObserver = new ResizeObserver((entries) => {
+          const entry = entries[0];
 
-  function formatPrice(value: number) {
-    return value.toLocaleString("en-US", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
+          if (!entry || !chartRef.current) return;
+
+          chartRef.current.applyOptions({
+            width: Math.max(300, Math.floor(entry.contentRect.width)),
+          });
+        });
+
+        resizeObserver.observe(containerRef.current);
+
+        setChartError("");
+        setChartReady(true);
+      } catch {
+        setChartError("No se pudo iniciar el gráfico. Recarga la página.");
+      }
+    }
+
+    initializeChart();
+
+    return () => {
+      cancelled = true;
+      resizeObserver?.disconnect();
+
+      if (chartRef.current) {
+        chartRef.current.remove();
+      }
+
+      chartRef.current = null;
+      candleSeriesRef.current = null;
+      volumeSeriesRef.current = null;
+      emaSeriesRef.current = null;
+      priceLinesRef.current = [];
+      setChartReady(false);
+    };
+  }, [fullscreen]);
+
+  const chartData = useMemo(() => {
+    return [...candles]
+      .filter(
+        (c) =>
+          Number.isFinite(c.time) &&
+          Number.isFinite(c.open) &&
+          Number.isFinite(c.high) &&
+          Number.isFinite(c.low) &&
+          Number.isFinite(c.close)
+      )
+      .sort((a, b) => a.time - b.time);
+  }, [candles]);
+
+  useEffect(() => {
+    if (!chartReady || !candleSeriesRef.current) return;
+
+    const candleData = chartData.map((c) => ({
+      time: Math.floor(c.time / 1000),
+      open: c.open,
+      high: c.high,
+      low: c.low,
+      close: c.close,
+    }));
+
+    const volumeData = chartData.map((c) => ({
+      time: Math.floor(c.time / 1000),
+      value: c.volume,
+      color:
+        c.close >= c.open
+          ? "rgba(0,192,135,0.45)"
+          : "rgba(240,90,103,0.45)",
+    }));
+
+    candleSeriesRef.current.setData(candleData);
+    volumeSeriesRef.current?.setData(volumeData);
+
+    let previousEma = 0;
+    const period = 20;
+    const multiplier = 2 / (period + 1);
+
+    const emaData = chartData.map((c, index) => {
+      previousEma =
+        index === 0
+          ? c.close
+          : c.close * multiplier + previousEma * (1 - multiplier);
+
+      return {
+        time: Math.floor(c.time / 1000),
+        value: previousEma,
+      };
     });
-  }
 
-  const visiblePositions = positions.filter((p) => {
-    const entry = Number(p.entry_price);
-    const liquidation = Number(p.liquidation_price);
+    if (showEMA) {
+      emaSeriesRef.current?.setData(emaData);
+    } else {
+      emaSeriesRef.current?.setData([]);
+    }
 
-    return (
-      entry > 0 &&
-      entry >= minPrice &&
-      entry <= maxPrice &&
-      liquidation > 0
-    );
-  });
+    chartRef.current?.timeScale().fitContent();
+  }, [chartData, chartReady, showEMA]);
+
+  useEffect(() => {
+    if (!chartReady || !candleSeriesRef.current) return;
+
+    for (const item of priceLinesRef.current) {
+      try {
+        candleSeriesRef.current.removePriceLine(item);
+      } catch {
+        // La línea pudo haber sido eliminada.
+      }
+    }
+
+    priceLinesRef.current = [];
+
+    for (const position of positions) {
+      const entry = Number(position.entry_price);
+      const liquidation = Number(position.liquidation_price);
+
+      if (entry > 0) {
+        const entryLine = candleSeriesRef.current.createPriceLine({
+          price: entry,
+          color: position.side === "long" ? "#00D68F" : "#FF5964",
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: `${position.side.toUpperCase()} ENTRADA`,
+        });
+
+        priceLinesRef.current.push(entryLine);
+      }
+
+      if (liquidation > 0) {
+        const liquidationLine =
+          candleSeriesRef.current.createPriceLine({
+            price: liquidation,
+            color: "#FFD43B",
+            lineWidth: 2,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: "LIQUIDACIÓN",
+          });
+
+        priceLinesRef.current.push(liquidationLine);
+      }
+    }
+
+    if (currentPrice > 0) {
+      const currentLine = candleSeriesRef.current.createPriceLine({
+        price: currentPrice,
+        color: "#FFFFFF",
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: "PRECIO",
+      });
+
+      priceLinesRef.current.push(currentLine);
+    }
+  }, [positions, currentPrice, chartReady]);
+
+  useEffect(() => {
+    if (!chartReady || !chartRef.current) return;
+
+    chartRef.current.applyOptions({
+      height: fullscreen
+        ? Math.max(window.innerHeight - 120, 300)
+        : 390,
+    });
+  }, [fullscreen, chartReady]);
 
   return (
-    <div
-      style={{
-        width: "100%",
-        background: "#0B111A",
-        overflow: "hidden",
-      }}
-    >
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="xMidYMid meet"
+    <div style={{ background: "#0B111A", color: "#FFFFFF" }}>
+      <div
         style={{
-          display: "block",
-          width: "100%",
-          height: fullscreen ? "65vh" : "auto",
-          minHeight: fullscreen ? 400 : 280,
-          maxHeight: fullscreen ? 750 : 520,
-          background: "#0B111A",
-          touchAction: "pan-y",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 8,
+          padding: "10px 12px",
         }}
       >
-        <defs>
-          <clipPath id="chartClip">
-            <rect
-              x={left}
-              y={top}
-              width={chartWidth}
-              height={chartHeight}
-            />
-          </clipPath>
-        </defs>
+        <div>
+          <strong style={{ fontSize: 14 }}>BTC/USDT</strong>
+          <div style={{ color: "#A9B8CC", fontSize: 10 }}>
+            {timeframe} · Velas japonesas
+          </div>
+        </div>
 
-        {levels.map((value, index) => (
-          <g key={`grid-${index}`}>
-            <line
-              x1={left}
-              x2={width - right}
-              y1={y(value)}
-              y2={y(value)}
-              stroke="#263344"
-              strokeWidth="1"
-              strokeDasharray="4 6"
-            />
-            <text
-              x={width - right + 9}
-              y={y(value) + 4}
-              fill="#A9B8CC"
-              fontSize="13"
-            >
-              {formatPrice(value)}
-            </text>
-          </g>
-        ))}
+        <div style={{ display: "flex", gap: 7 }}>
+          <button
+            type="button"
+            onClick={onToggleEMA}
+            style={{
+              padding: "8px 11px",
+              borderRadius: 8,
+              border: "1px solid #40516A",
+              background: showEMA ? "#705A19" : "#1B283A",
+              color: "#FFFFFF",
+              fontWeight: 800,
+              fontSize: 11,
+            }}
+          >
+            EMA 20 {showEMA ? "ON" : "OFF"}
+          </button>
 
-        <g clipPath="url(#chartClip)">
-          {chartData.map((candle, index) => {
-            const x = left + index * candleStep + candleStep / 2;
-            const bullish = candle.close >= candle.open;
-            const color = bullish ? "#00C087" : "#F05A67";
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            style={{
+              padding: "8px 11px",
+              borderRadius: 8,
+              border: "1px solid #40516A",
+              background: "#1B283A",
+              color: "#FFFFFF",
+              fontWeight: 800,
+              fontSize: 11,
+            }}
+          >
+            {fullscreen ? "Salir ⤢" : "⛶ Expandir"}
+          </button>
+        </div>
+      </div>
 
-            const bodyTop = y(Math.max(candle.open, candle.close));
-            const bodyBottom = y(Math.min(candle.open, candle.close));
-            const bodyHeight = Math.max(2, bodyBottom - bodyTop);
-
-            return (
-              <g key={`${candle.time}-${index}`}>
-                <line
-                  x1={x}
-                  x2={x}
-                  y1={y(candle.high)}
-                  y2={y(candle.low)}
-                  stroke={color}
-                  strokeWidth="2"
-                />
-                <rect
-                  x={x - candleWidth / 2}
-                  y={bodyTop}
-                  width={candleWidth}
-                  height={bodyHeight}
-                  fill={color}
-                  rx="1"
-                />
-              </g>
-            );
-          })}
-
-          {visiblePositions.map((position, index) => {
-            const entry = Number(position.entry_price);
-            const liquidation = Number(position.liquidation_price);
-
-            const entryColor =
-              position.side === "long" ? "#00D68F" : "#FF5964";
-
-            return (
-              <g key={position.id}>
-                <line
-                  x1={left}
-                  x2={width - right}
-                  y1={y(entry)}
-                  y2={y(entry)}
-                  stroke={entryColor}
-                  strokeWidth="2.5"
-                  strokeDasharray="9 5"
-                />
-
-                {liquidation >= minPrice &&
-                  liquidation <= maxPrice && (
-                    <line
-                      x1={left}
-                      x2={width - right}
-                      y1={y(liquidation)}
-                      y2={y(liquidation)}
-                      stroke="#FFD43B"
-                      strokeWidth="2.5"
-                      strokeDasharray="6 5"
-                    />
-                  )}
-              </g>
-            );
-          })}
-
-          {currentPrice >= minPrice && currentPrice <= maxPrice && (
-            <line
-              x1={left}
-              x2={width - right}
-              y1={y(currentPrice)}
-              y2={y(currentPrice)}
-              stroke="#FFFFFF"
-              strokeWidth="1.5"
-              strokeDasharray="6 5"
-            />
-          )}
-        </g>
-
-        {visiblePositions.map((position, index) => {
-          const entry = Number(position.entry_price);
-          const liquidation = Number(position.liquidation_price);
-          const color =
-            position.side === "long" ? "#00D68F" : "#FF5964";
-
-          return (
-            <g key={`labels-${position.id}`}>
-              <rect
-                x={width - right + 4}
-                y={y(entry) - 13}
-                width={right - 8}
-                height="25"
-                rx="5"
-                fill={color}
-              />
-              <text
-                x={width - right + 9}
-                y={y(entry) + 3}
-                fill="#FFFFFF"
-                fontSize="11"
-                fontWeight="bold"
-              >
-                {position.side.toUpperCase()} #{index + 1}
-              </text>
-
-              {liquidation >= minPrice &&
-                liquidation <= maxPrice && (
-                  <>
-                    <rect
-                      x={width - right + 4}
-                      y={y(liquidation) - 11}
-                      width={right - 8}
-                      height="21"
-                      rx="4"
-                      fill="#B88B13"
-                    />
-                    <text
-                      x={width - right + 9}
-                      y={y(liquidation) + 4}
-                      fill="#FFFFFF"
-                      fontSize="10"
-                      fontWeight="bold"
-                    >
-                      LIQUIDACIÓN
-                    </text>
-                  </>
-                )}
-            </g>
-          );
-        })}
-
-        {currentPrice >= minPrice && currentPrice <= maxPrice && (
-          <>
-            <rect
-              x={width - right + 4}
-              y={y(currentPrice) - 12}
-              width={right - 8}
-              height="24"
-              rx="5"
-              fill="#64748B"
-            />
-            <text
-              x={width - right + 9}
-              y={y(currentPrice) + 4}
-              fill="#FFFFFF"
-              fontSize="11"
-              fontWeight="bold"
-            >
-              {formatPrice(currentPrice)}
-            </text>
-          </>
-        )}
-
-        {chartData.map((candle, index) => {
-          const x = left + index * candleStep + candleStep / 2;
-          const barHeight =
-            (candle.volume / maxVolume) *
-            (volumeBottom - volumeTop);
-
-          return (
-            <rect
-              key={`volume-${candle.time}`}
-              x={x - candleWidth / 2}
-              y={volumeBottom - barHeight}
-              width={candleWidth}
-              height={barHeight}
-              fill={
-                candle.close >= candle.open
-                  ? "#00C087"
-                  : "#F05A67"
-              }
-              opacity="0.75"
-            />
-          );
-        })}
-
-        <line
-          x1={left}
-          x2={width - right}
-          y1={volumeTop - 9}
-          y2={volumeTop - 9}
-          stroke="#34445B"
+      {chartError ? (
+        <div
+          style={{
+            minHeight: 300,
+            display: "grid",
+            placeItems: "center",
+            color: "#F05A67",
+            padding: 20,
+          }}
+        >
+          {chartError}
+        </div>
+      ) : (
+        <div
+          ref={containerRef}
+          style={{
+            width: "100%",
+            minHeight: fullscreen ? 300 : 390,
+            touchAction: "pan-y",
+          }}
         />
+      )}
 
-        <text
-          x={left}
-          y={volumeTop - 16}
-          fill="#A9B8CC"
-          fontSize="12"
+      {!chartReady && !chartError && (
+        <div
+          style={{
+            padding: 20,
+            textAlign: "center",
+            color: "#A9B8CC",
+          }}
         >
-          VOLUMEN
-        </text>
-
-        <text
-          x={left}
-          y={height - 8}
-          fill="#A9B8CC"
-          fontSize="12"
-        >
-          BTC/USDT · Velas de {timeframe}
-        </text>
-      </svg>
+          Cargando gráfico profesional...
+        </div>
+      )}
 
       <div
         style={{
           display: "flex",
           flexWrap: "wrap",
-          justifyContent: "center",
           gap: 13,
-          padding: "13px 8px",
-          borderTop: "1px solid #263344",
-          color: "#D5DFEC",
-          fontSize: 11,
-        }}
-      >
-        <span style={{ color: "#00D68F" }}>━ LONG / ENTRADA</span>
-        <span style={{ color: "#FF5964" }}>━ SHORT / ENTRADA</span>
-        <span style={{ color: "#FFD43B" }}>━ LIQUIDACIÓN</span>
-        <span style={{ color: "#FFFFFF" }}>┄ PRECIO ACTUAL</span>
-      </div>
-
-      <div
-        style={{
-          display: "flex",
           justifyContent: "center",
-          paddingBottom: 13,
+          padding: "12px 8px",
+          borderTop: "1px solid #263344",
+          fontSize: 10,
+          color: "#D5DFEC",
         }}
       >
-        <button
-          type="button"
-          onClick={onToggleFullscreen}
-          style={{
-            border: "1px solid #40516A",
-            borderRadius: 10,
-            padding: "9px 17px",
-            color: "#FFFFFF",
-            background: "#1B283A",
-            fontWeight: 800,
-          }}
-        >
-          {fullscreen ? "Salir de pantalla completa" : "⛶ Pantalla completa"}
-        </button>
+        <span style={{ color: "#00D68F" }}>━ LONG</span>
+        <span style={{ color: "#FF5964" }}>━ SHORT</span>
+        <span style={{ color: "#FFD43B" }}>━ LIQUIDACIÓN</span>
+        <span style={{ color: "#FFFFFF" }}>━ PRECIO ACTUAL</span>
+        <span style={{ color: "#F5C451" }}>━ EMA 20</span>
       </div>
     </div>
   );
@@ -465,6 +483,7 @@ export default function TradingPage() {
 
   const [timeframe, setTimeframe] = useState("1m");
   const [fullscreen, setFullscreen] = useState(false);
+  const [showEMA, setShowEMA] = useState(false);
 
   const [side, setSide] = useState<"long" | "short">("long");
   const [leverage, setLeverage] = useState(10);
@@ -586,6 +605,38 @@ export default function TradingPage() {
     return () => window.clearInterval(interval);
   }, [refresh]);
 
+  const toggleFullscreen = useCallback(async () => {
+    if (!fullscreen) {
+      setFullscreen(true);
+
+      try {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+        };
+
+        await orientation.lock?.("landscape");
+      } catch {
+        // Algunos navegadores no permiten bloquear la orientación.
+      }
+    } else {
+      setFullscreen(false);
+
+      try {
+        screen.orientation.unlock?.();
+      } catch {
+        // El navegador puede no admitir esta función.
+      }
+
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Se mantiene la salida visual de pantalla completa.
+        }
+      }
+    }
+  }, [fullscreen]);
+
   useEffect(() => {
     if (!fullscreen) return;
 
@@ -593,7 +644,15 @@ export default function TradingPage() {
     document.body.style.overflow = "hidden";
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setFullscreen(false);
+      if (event.key === "Escape") {
+        setFullscreen(false);
+
+        try {
+          screen.orientation.unlock?.();
+        } catch {
+          // Sin bloqueo de orientación.
+        }
+      }
     }
 
     window.addEventListener("keydown", handleEscape);
@@ -752,7 +811,9 @@ export default function TradingPage() {
       currentPrice={price}
       timeframe={timeframe}
       fullscreen={fullscreen}
-      onToggleFullscreen={() => setFullscreen(!fullscreen)}
+      onToggleFullscreen={toggleFullscreen}
+      showEMA={showEMA}
+      onToggleEMA={() => setShowEMA((value) => !value)}
     />
   );
 
@@ -768,7 +829,7 @@ export default function TradingPage() {
         fontFamily: "Arial,Helvetica,sans-serif",
       }}
     >
-      <div style={{ maxWidth: 850, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1000, margin: "0 auto" }}>
         <Link
           href="/investments"
           style={{
@@ -788,7 +849,6 @@ export default function TradingPage() {
           <h1 style={{ fontSize: 29, margin: 0, fontWeight: 900 }}>
             BTCUSDT <span style={{ fontSize: 15 }}>PERPETUO</span>
           </h1>
-          {/* SE ELIMINÓ EL TEXTO "Futuros simulados · Margen aislado" */}
         </header>
 
         <section
@@ -811,12 +871,12 @@ export default function TradingPage() {
               color: "#FFFFFF",
             }}
           >
-            <strong>BTC/USDT · Gráfico en vivo</strong>
+            <strong>BTC/USDT · TradingView</strong>
             <div style={{ textAlign: "right" }}>
               <div style={{ color: "#26C98B", fontSize: 11 }}>
                 ● MERCADO
               </div>
-              <div style={{ fontSize: 13, fontWeight: 800 }}>
+              <div style={{ fontSize: 15, fontWeight: 800 }}>
                 {price > 0 ? `$${money(price)}` : "Cargando..."}
               </div>
               <div style={{ fontSize: 10, color: "#A9B8CC" }}>
@@ -846,9 +906,7 @@ export default function TradingPage() {
                   borderRadius: 9,
                   border: "none",
                   background:
-                    timeframe === item.value
-                      ? "#1268DC"
-                      : "#1B283A",
+                    timeframe === item.value ? "#1268DC" : "#1B283A",
                   color: "#FFFFFF",
                   fontWeight: 800,
                 }}
@@ -868,8 +926,9 @@ export default function TradingPage() {
               inset: 0,
               zIndex: 9999,
               background: "#0B111A",
-              overflowY: "auto",
-              padding: "12px 5px 25px",
+              overflow: "auto",
+              padding: "8px 5px 15px",
+              color: "#FFFFFF",
             }}
           >
             <div
@@ -877,16 +936,16 @@ export default function TradingPage() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                padding: "8px 10px 14px",
-                color: "#FFFFFF",
+                padding: "7px 10px",
               }}
             >
-              <strong>BTC/USDT · Gráfica completa</strong>
+              <strong>BTC/USDT · PRO CHART</strong>
+
               <button
                 type="button"
-                onClick={() => setFullscreen(false)}
+                onClick={toggleFullscreen}
                 style={{
-                  padding: "10px 14px",
+                  padding: "9px 13px",
                   border: "1px solid #40516A",
                   borderRadius: 9,
                   background: "#1B283A",
@@ -902,7 +961,7 @@ export default function TradingPage() {
               style={{
                 display: "flex",
                 gap: 7,
-                padding: "4px 8px 12px",
+                padding: "8px",
                 overflowX: "auto",
               }}
             >
@@ -917,9 +976,7 @@ export default function TradingPage() {
                     borderRadius: 9,
                     border: "none",
                     background:
-                      timeframe === item.value
-                        ? "#1268DC"
-                        : "#1B283A",
+                      timeframe === item.value ? "#1268DC" : "#1B283A",
                     color: "#FFFFFF",
                     fontWeight: 800,
                   }}
@@ -929,18 +986,10 @@ export default function TradingPage() {
               ))}
             </div>
 
-            <TradingChart
-              candles={candles}
-              positions={positions}
-              currentPrice={price}
-              timeframe={timeframe}
-              fullscreen={true}
-              onToggleFullscreen={() => setFullscreen(false)}
-            />
+            {chart}
           </div>
         )}
 
-        {/* LONG Y SHORT DEBAJO DE LA GRÁFICA */}
         <section
           style={{
             display: "grid",
@@ -990,7 +1039,6 @@ export default function TradingPage() {
           </button>
         </section>
 
-        {/* BILLETERA */}
         <section
           style={{
             padding: 19,
@@ -1011,7 +1059,6 @@ export default function TradingPage() {
           </div>
         </section>
 
-        {/* FORMULARIO */}
         <section
           style={{
             padding: 20,
@@ -1200,7 +1247,6 @@ export default function TradingPage() {
           </div>
         )}
 
-        {/* POSICIONES ABIERTAS */}
         <section>
           <h2 style={{ fontSize: 21, marginBottom: 15 }}>
             Posiciones abiertas ({positions.length})
@@ -1316,8 +1362,7 @@ export default function TradingPage() {
             </div>
           )}
         </section>
-        {/* SE ELIMINÓ EL CARTEL DE "SG INVEST · Trading simulado..." */}
       </div>
     </main>
   );
-    }
+}
