@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
 
     const side = body.side;
     const leverage = Number(body.leverage);
-    const margin = Number(body.margin);
+    const rawMargin = Number(body.margin);
 
     if (side !== "long" && side !== "short") {
       return NextResponse.json(
@@ -97,6 +97,16 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    if (!Number.isFinite(rawMargin) || rawMargin <= 0) {
+      return NextResponse.json(
+        { success: false, error: "Margen inválido." },
+        { status: 400 }
+      );
+    }
+
+    // Limitar el margen a un máximo de 9 decimales.
+    const margin = Number(rawMargin.toFixed(9));
 
     if (!Number.isFinite(margin) || margin <= 0) {
       return NextResponse.json(
@@ -132,15 +142,12 @@ export async function POST(request: NextRequest) {
           error: `Error de Supabase: ${error.message}`,
           code: error.code,
           details: error.details,
-          hint: error.hint,
         },
         { status: 400 }
       );
     }
 
     if (!data || data.success !== true) {
-      console.error("La función SQL rechazó la operación:", data);
-
       return NextResponse.json(
         {
           success: false,
