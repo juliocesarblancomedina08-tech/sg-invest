@@ -70,7 +70,6 @@ export default function DashboardPage() {
       setAvatarUrl(metadata.avatar_url || "");
       await loadWallet(user.id);
 
-      // 1. LEER LA INSIGNIA EQUIPADA DESDE SUPABASE
       const { data: profile } = await supabase
         .from("sg_profiles")
         .select("equipped_badge_code")
@@ -87,7 +86,6 @@ export default function DashboardPage() {
         setEquippedBadge(null);
       }
 
-      // 2. COMPROBAR NOTIFICACIONES PENDIENTES (Solicitudes de amistad)
       const { count } = await supabase
         .from("sg_friend_requests")
         .select("*", { count: "exact", head: true })
@@ -372,14 +370,7 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        <div style={{ marginTop: 25, padding: "17px 18px", borderRadius: 22, background: isDark ? "linear-gradient(120deg, #1D3049, #202D40)" : "linear-gradient(120deg, rgba(211,230,255,0.95), rgba(230,241,255,0.90))", border: isDark ? "1px solid #354B68" : "1px solid rgba(175,208,255,0.65)", color: isDark ? "#C3D2E8" : "#254B82", fontSize: 12, lineHeight: 1.75, boxShadow: isDark ? "0 6px 18px rgba(0,0,0,0.18)" : "0 6px 18px rgba(50,110,190,0.06)" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-            <div style={{ width: 33, height: 33, flexShrink: 0, borderRadius: "50%", background: "linear-gradient(135deg, #168DFF, #0754CF)", color: "#FFFFFF", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 19 }}>i</div>
-            <div><strong style={{ color: isDark ? "#8BB8FF" : "#0757CE" }}>Modo de demostración:</strong>{" "}los saldos SC representan créditos ficticios. No son dinero real ni representan inversiones financieras.</div>
-          </div>
-        </div>
-
-        <button onClick={logout} style={{ width: "100%", marginTop: 23, padding: 17, border: isDark ? "1px solid #394A62" : "1px solid rgba(195,215,245,0.8)", borderRadius: 20, background: isDark ? "linear-gradient(145deg, #202D40, #192536)" : "linear-gradient(145deg, #FFFFFF, #F3F7FF)", color: isDark ? "#C4D1E3" : "#526987", fontWeight: 900, fontSize: 14, cursor: "pointer", boxShadow: isDark ? "0 7px 20px rgba(0,0,0,0.20)" : "0 7px 20px rgba(40,90,160,0.08)" }}>
+        <button onClick={logout} style={{ width: "100%", marginTop: 30, padding: 17, border: isDark ? "1px solid #394A62" : "1px solid rgba(195,215,245,0.8)", borderRadius: 20, background: isDark ? "linear-gradient(145deg, #202D40, #192536)" : "linear-gradient(145deg, #FFFFFF, #F3F7FF)", color: isDark ? "#C4D1E3" : "#526987", fontWeight: 900, fontSize: 14, cursor: "pointer", boxShadow: isDark ? "0 7px 20px rgba(0,0,0,0.20)" : "0 7px 20px rgba(40,90,160,0.08)" }}>
           Cerrar sesión
         </button>
       </section>
