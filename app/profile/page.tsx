@@ -43,19 +43,16 @@ export default function ProfilePage() {
       setAvatarUrl(user.user_metadata?.avatar_url || "");
       setUserId(user.id);
 
-      // Cargar el perfil público
       const { data: profile } = await supabase.from("sg_profiles").select("public_id, equipped_badge_code").eq("id", user.id).single();
       if (profile) {
         setCustomId(profile.public_id || "");
         setEquippedBadge(profile.equipped_badge_code || null);
       }
 
-      // CARGA ROBUSTA DE INSIGNIAS (2 consultas separadas)
       const { data: userBadges, error: ubError } = await supabase.from("sg_user_badges").select("badge_code").eq("user_id", user.id);
       
       if (userBadges && userBadges.length > 0) {
         const badgeCodes = userBadges.map(ub => ub.badge_code);
-        
         const { data: badgesInfo } = await supabase.from("sg_badges").select("*").in("code", badgeCodes);
         
         if (badgesInfo) {
@@ -116,6 +113,11 @@ export default function ProfilePage() {
           50% { box-shadow: 0 0 15px 5px rgba(255, 215, 0, 0.2); transform: scale(1.05); }
           100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); transform: scale(1); }
         }
+        @keyframes adminHologram {
+          0% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); transform: translateY(0px) scale(1); }
+          50% { background-position: 100% 50%; box-shadow: 0 0 25px rgba(0, 255, 255, 0.8); transform: translateY(-3px) scale(1.05); }
+          100% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); transform: translateY(0px) scale(1); }
+        }
         .badge-item { transition: all 0.3s ease; }
         .badge-item:hover { transform: translateY(-5px) scale(1.05); box-shadow: 0 10px 20px rgba(22,138,255,0.2); border-color: #168aff !important; }
       `}</style>
@@ -145,9 +147,28 @@ export default function ProfilePage() {
             </div>
 
             {equippedData && (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255, 215, 0, 0.15)", padding: "6px 14px", borderRadius: 20, marginTop: 12, border: "1px solid #FFD700", fontSize: 13, fontWeight: 900, color: "#FFD700", animation: "badgePulse 2s infinite" }}>
-                <span>{equippedData.icon}</span> {equippedData.name}
-              </div>
+              equippedData.name === "Fundador" ? (
+                <div style={{ 
+                  display: "inline-flex", alignItems: "center", gap: 6, 
+                  background: "linear-gradient(90deg, #ff00cc, #3333ff, #00ffff, #ffcc00, #ff00cc)",
+                  backgroundSize: "300% 100%",
+                  padding: "6px 14px", borderRadius: 20, marginTop: 12, 
+                  border: "1px solid rgba(255,255,255,0.8)", fontSize: 13, fontWeight: 900, color: "#FFFFFF",
+                  animation: "adminHologram 3s infinite linear",
+                  textShadow: "0 0 5px rgba(0,0,0,0.8)"
+                }}>
+                  <span>{equippedData.icon}</span> {equippedData.name}
+                </div>
+              ) : (
+                <div style={{ 
+                  display: "inline-flex", alignItems: "center", gap: 6, 
+                  background: "rgba(255, 215, 0, 0.15)", padding: "6px 14px", borderRadius: 20, 
+                  marginTop: 12, border: "1px solid #FFD700", fontSize: 13, fontWeight: 900, color: "#FFD700",
+                  animation: "badgePulse 2s infinite"
+                }}>
+                  <span>{equippedData.icon}</span> {equippedData.name}
+                </div>
+              )
             )}
 
             <div style={{ marginTop: 20 }}>
@@ -214,4 +235,4 @@ export default function ProfilePage() {
       </div>
     </main>
   );
-        }
+                                                                                                                 }
