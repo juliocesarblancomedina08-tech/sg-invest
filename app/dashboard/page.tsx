@@ -7,6 +7,8 @@ import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
 import SkeletonLoader from "../components/SkeletonLoader";
 
+const ADMIN_EMAILS = ["haksdelfree156@gmail.com", "juliocesarblancomedina08@gmail.com"];
+
 export default function DashboardPage() {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
@@ -19,6 +21,7 @@ export default function DashboardPage() {
   const [walletError, setWalletError] = useState("");
   const [hasNotifications, setHasNotifications] = useState(false);
   const [equippedBadge, setEquippedBadge] = useState<{ name: string; icon: string } | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const loadWallet = useCallback(async (userId: string) => {
     const { data, error } = await supabase
@@ -49,6 +52,11 @@ export default function DashboardPage() {
 
       userId = user.id;
       const metadata = user.user_metadata || {};
+      
+      // VALIDACIÓN DE ADMIN
+      if (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) {
+        setIsAdmin(true);
+      }
 
       setUsername(metadata.username || metadata.full_name || user.email?.split("@")[0] || "Usuario");
       setAvatarUrl(metadata.avatar_url || "");
@@ -209,6 +217,21 @@ export default function DashboardPage() {
       </header>
 
       <section style={{ maxWidth: 1000, margin: "auto", padding: "28px 5% 30px", position: "relative", zIndex: 1 }}>
+        
+        {/* BANNER EXCLUSIVO DE ADMIN (Solo se ve si isAdmin es true) */}
+        {isAdmin && (
+          <Link href="/admin" style={{ display: "block", marginBottom: 20, padding: "20px 25px", borderRadius: 25, background: "linear-gradient(135deg, #1E1B4B, #4C1D95, #7C3AED)", color: "#fff", textDecoration: "none", border: "1px solid #A78BFA", boxShadow: "0 10px 30px rgba(124,58,237,0.4)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: "#C4B5FD" }}>EXCLUSIVO</span>
+                <h2 style={{ fontSize: 20, fontWeight: 900, margin: "5px 0 0 0" }}>Panel de Administrador</h2>
+                <p style={{ margin: "5px 0 0 0", fontSize: 13, color: "#DDD6FE" }}>Control total del sistema SG INVEST.</p>
+              </div>
+              <div style={{ fontSize: 30 }}>⚙️</div>
+            </div>
+          </Link>
+        )}
+
         <div style={{ marginTop: 5, padding: "27px 23px 20px", borderRadius: 30, color: "#FFFFFF", background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)", boxShadow: "0 20px 45px rgba(20,75,160,0.28), inset 0 1px 0 rgba(255,255,255,0.22)", position: "relative", overflow: "hidden" }}>
           <div style={{ position: "absolute", width: 240, height: 240, borderRadius: "50%", background: "rgba(0,153,255,0.16)", right: -100, top: -110, pointerEvents: "none" }} />
           <div style={{ position: "absolute", width: 170, height: 170, borderRadius: "50%", background: "rgba(0,190,255,0.10)", right: 25, bottom: -120, pointerEvents: "none" }} />
@@ -364,4 +387,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-  }
+                  }
