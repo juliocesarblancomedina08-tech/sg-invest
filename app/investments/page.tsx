@@ -283,56 +283,7 @@ export default function InvestmentsPage() {
             </div>
           </Link>
         </div>
-
-        {/* AVISO INFORMATIVO */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-            marginTop: 27,
-            padding: "18px 20px",
-            borderRadius: 22,
-            background: isDark 
-              ? "linear-gradient(135deg, rgba(30,45,65,0.9), rgba(20,30,45,0.95))" 
-              : "linear-gradient(135deg, rgba(255,255,255,0.9), rgba(210,231,255,0.95))",
-            border: isDark ? "1px solid #354B68" : "1px solid rgba(99,160,255,0.6)",
-            boxShadow: isDark 
-              ? "0 8px 20px rgba(0,0,0,0.18)" 
-              : "0 8px 20px rgba(42,104,185,0.12), inset 0 1px 2px #ffffff",
-          }}
-        >
-          <div
-            style={{
-              minWidth: 40,
-              height: 40,
-              borderRadius: "50%",
-              display: "grid",
-              placeItems: "center",
-              background: "linear-gradient(135deg, #168aff, #0751d8)",
-              color: "#ffffff",
-              fontSize: 24,
-              fontWeight: 900,
-              boxShadow: "0 5px 12px rgba(0,80,200,0.3)",
-              fontFamily: "serif"
-            }}
-          >
-            i
-          </div>
-
-          <p
-            style={{
-              margin: 0,
-              color: isDark ? "#C3D2E8" : "#173d78",
-              fontSize: 13,
-              lineHeight: 1.6,
-              fontWeight: 600,
-            }}
-          >
-            Las funciones de SG-INVEST son simulaciones educativas. No se realizan inversiones ni operaciones financieras reales.
-          </p>
-        </div>
       </div>
     </main>
   );
-        }
+                    }
