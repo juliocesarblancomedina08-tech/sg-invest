@@ -6,26 +6,18 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
 import SkeletonLoader from "../components/SkeletonLoader";
-import { AvatarFrame, NameFrame } from "../components/Frames";
 
 type FriendResult = {
   id: string;
   username: string;
   public_id: string;
   avatar_url: string | null;
-  equipped_badge_code: string | null;
-  avatar_frame: string | null;
-  name_frame: string | null;
 };
 
 type FriendProfile = {
   id: string;
   username: string;
   avatar_url: string | null;
-  equipped_badge_code: string | null;
-  avatar_frame: string | null;
-  name_frame: string | null;
-  badge_info?: { name: string; icon: string };
 };
 
 export default function FriendsPage() {
@@ -67,24 +59,14 @@ export default function FriendsPage() {
     ];
 
     if (friendIds.length > 0) {
+      // Solo traemos id, username y avatar_url (Nada de marcos)
       const { data: profiles } = await supabase
         .from("sg_profiles")
-        .select("id, username, avatar_url, equipped_badge_code, avatar_frame, name_frame")
+        .select("id, username, avatar_url")
         .in("id", friendIds);
       
       if (profiles) {
-        const badgeCodes = profiles.map(p => p.equipped_badge_code).filter(Boolean);
-        let badgesData: any[] = [];
-        if (badgeCodes.length > 0) {
-          const { data: badges } = await supabase.from("sg_badges").select("code, name, icon").in("code", badgeCodes);
-          if (badges) badgesData = badges;
-        }
-
-        const formatted: FriendProfile[] = profiles.map(p => ({
-          ...p,
-          badge_info: badgesData.find(b => b.code === p.equipped_badge_code)
-        }));
-        setMyFriends(formatted);
+        setMyFriends(profiles as FriendProfile[]);
       }
     } else {
       setMyFriends([]);
@@ -102,7 +84,7 @@ export default function FriendsPage() {
 
     const { data, error } = await supabase
       .from("sg_profiles")
-      .select("id, username, public_id, avatar_url, equipped_badge_code, avatar_frame, name_frame")
+      .select("id, username, public_id, avatar_url")
       .eq("public_id", searchQuery.trim().toUpperCase())
       .single();
 
@@ -190,18 +172,11 @@ export default function FriendsPage() {
             <h3 style={{ fontSize: 18, fontWeight: 900, margin: "0 0 15px 0" }}>Resultado de búsqueda</h3>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
-                
-                <AvatarFrame level={searchResult.avatar_frame as any}>
-                  <div style={{ width: 45, height: 45, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>
-                    {searchResult.avatar_url ? <img src={searchResult.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : searchResult.username?.charAt(0).toUpperCase()}
-                  </div>
-                </AvatarFrame>
-
+                <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18, overflow: "hidden" }}>
+                  {searchResult.avatar_url ? <img src={searchResult.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : searchResult.username?.charAt(0).toUpperCase()}
+                </div>
                 <div>
-                  <NameFrame level={searchResult.name_frame as any}>{searchResult.username}</NameFrame>
-                  {searchResult.equipped_badge_code && (
-                     <span style={{ display: "block", fontSize: 11, color: "#D97706", fontWeight: 700, marginTop: 5 }}>Insignia equipada</span>
-                  )}
+                  <h4 style={{ margin: 0, fontSize: 15, fontWeight: 900, color: isDark ? "#E8EEF8" : "#102d5c" }}>{searchResult.username}</h4>
                 </div>
               </div>
               
@@ -225,34 +200,32 @@ export default function FriendsPage() {
           ) : (
             <div style={{ display: "grid", gap: 10 }}>
               {myFriends.map(friend => (
-                <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16 }}>
-                  
-                  {/* AVATAR MAS GRANDE PARA QUE EL MARCO NO SE CORTE */}
-                  <div style={{ width: 60, height: 60, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <AvatarFrame level={friend.avatar_frame as any}>
-                      <div style={{ width: 46, height: 46, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>
-                        {friend.avatar_url ? <img src={friend.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : friend.username?.charAt(0).toUpperCase()}
-                      </div>
-                    </AvatarFrame>
+                <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 15, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16 }}>
+                  <div style={{ width: 45, height: 45, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18, overflow: "hidden" }}>
+                    {friend.avatar_url ? <img src={friend.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : friend.username?.charAt(0).toUpperCase()}
                   </div>
-
-                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                    {/* NOMBRE ESCALADO PARA QUE ENCAJE SIN ROMPERSE */}
-                    <div style={{ transform: "scale(0.85)", transformOrigin: "left center" }}>
-                      <NameFrame level={friend.name_frame as any}>{friend.username}</NameFrame>
-                    </div>
-                    {friend.badge_info && (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: "#D97706", fontWeight: 700 }}>
-                        {friend.badge_info.icon} {friend.badge_info.name}
-                      </span>
-                    )}
-                  </div>
-
-                  <Link href={`/users/${friend.id}`} style={{ color: "#168aff", fontWeight: 900, fontSize: 12, textDecoration: "none", flexShrink: 0 }}>Ver perfil →</Link>
+                  <span style={{ flex: 1, fontSize: 15, fontWeight: 800, color: isDark ? "#E8EEF8" : "#102d5c" }}>{friend.username}</span>
+                  <Link href={`/users/${friend.id}`} style={{ color: "#168aff", fontWeight: 900, fontSize: 12, textDecoration: "none" }}>Ver perfil →</Link>
                 </div>
               ))}
             </div>
           )}
+        </div>
+
+        {/* CARTEL DE PRÓXIMAMENTE */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: 15, background: isDark ? "rgba(245,158,11,0.1)" : "#FFFBEB", borderRadius: 16, border: isDark ? "1px solid #66512A" : "1px solid #FDE68A", marginBottom: 20 }}>
+          <span style={{ fontSize: 20 }}>✨</span>
+          <p style={{ margin: 0, color: isDark ? "#FFD27B" : "#B45309", fontSize: 12, fontWeight: 600 }}>
+            Los marcos de perfil e insignias estarán disponibles próximamente.
+          </p>
+        </div>
+
+        <div style={{ background: isDark ? "#192333" : "#ffffff", borderRadius: 25, padding: 24 }}>
+          <h3 style={{ fontSize: 18, fontWeight: 900, margin: 0 }}>Tu código de invitación</h3>
+          <div style={{ padding: "20px", borderRadius: 18, background: isDark ? "#111B29" : "#F0F6FF", border: isDark ? "2px dashed #39485E" : "2px dashed #9AC2FF", color: isDark ? "#8BB8FF" : "#0751d8", textAlign: "center", fontSize: 26, fontWeight: 900, letterSpacing: 3, marginTop: 18 }}>
+            {userId ? `SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}` : "CARGANDO..."}
+          </div>
+          <button onClick={() => { navigator.clipboard.writeText(`SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`); setMessage("Código copiado"); setTimeout(() => setMessage(""), 3000); }} style={{ width: "100%", marginTop: 20, padding: 16, border: "none", borderRadius: 16, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#ffffff", fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Copiar código</button>
         </div>
 
       </div>
