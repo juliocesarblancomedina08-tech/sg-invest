@@ -35,24 +35,44 @@ function StatCard({
   title,
   value,
   description,
-  color = "text-white",
+  icon,
+  color,
+  accent,
 }: {
   title: string;
   value: string;
   description: string;
-  color?: string;
+  icon: string;
+  color: string;
+  accent: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#151923] p-5 shadow-lg">
-      <p className="text-sm font-medium text-gray-400">{title}</p>
+    <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#1b2230] to-[#111722] p-4 shadow-lg transition duration-300 hover:-translate-y-1 hover:border-[#d6a443]/40 sm:p-5">
+      <div
+        className={`absolute left-0 top-0 h-full w-1 ${accent}`}
+      />
 
-      <p className={`mt-3 break-words text-2xl font-bold ${color}`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 sm:text-sm">
+            {title}
+          </p>
+        </div>
+
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-xl">
+          {icon}
+        </div>
+      </div>
+
+      <p className={`mt-5 break-words text-xl font-extrabold tracking-tight sm:text-2xl ${color}`}>
         {value}
       </p>
 
-      <p className="mt-2 text-xs leading-relaxed text-gray-500">
-        {description}
-      </p>
+      <div className="mt-4 border-t border-white/[0.07] pt-3">
+        <p className="text-xs leading-relaxed text-gray-500">
+          {description}
+        </p>
+      </div>
     </div>
   );
 }
@@ -70,7 +90,6 @@ export default function AccountingPage() {
     setError("");
 
     try {
-      // Comprobar que existe una sesión autenticada.
       const {
         data: { user },
         error: authError,
@@ -81,7 +100,6 @@ export default function AccountingPage() {
         return;
       }
 
-      // Consultar las estadísticas protegidas por sg_is_admin().
       const { data, error: rpcError } = await supabase.rpc(
         "admin_get_accounting_stats"
       );
@@ -118,87 +136,109 @@ export default function AccountingPage() {
     loadAccounting();
   }, [loadAccounting]);
 
+  const netTrading = stats
+    ? stats.trading_gains -
+      stats.trading_losses -
+      stats.trading_fees
+    : 0;
+
   return (
-    <main className="min-h-screen bg-[#0b0e14] px-4 py-6 text-white sm:px-6 lg:px-10">
+    <main className="min-h-screen bg-[#090d14] px-4 py-6 text-white sm:px-6 sm:py-9 lg:px-10">
       <div className="mx-auto max-w-7xl">
 
         {/* ENCABEZADO */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <Link
-              href="/admin"
-              className="mb-3 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
-            >
-              ← Volver al panel administrativo
-            </Link>
-
-            <h1 className="text-3xl font-bold tracking-tight">
-              Contabilidad
-            </h1>
-
-            <p className="mt-2 text-sm text-gray-400">
-              Resumen financiero general de SG INVEST.
-            </p>
-          </div>
-
-          <button
-            onClick={loadAccounting}
-            disabled={loading}
-            className="rounded-xl border border-white/10 bg-[#1b2230] px-5 py-3 text-sm font-semibold transition hover:bg-[#252e3e] disabled:cursor-not-allowed disabled:opacity-50"
+        <header className="mb-8">
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-lg text-sm text-gray-400 transition hover:text-[#e3b65c]"
           >
-            {loading ? "Actualizando..." : "↻ Actualizar datos"}
-          </button>
-        </div>
+            <span>←</span>
+            Volver al panel administrativo
+          </Link>
+
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="mb-2 flex items-center gap-2">
+                <span className="h-1 w-8 rounded-full bg-[#d6a443]" />
+                <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#d6a443]">
+                  SG INVEST
+                </span>
+              </div>
+
+              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Contabilidad
+              </h1>
+
+              <p className="mt-2 max-w-xl text-sm text-gray-400">
+                Centro de control financiero y estadísticas generales de la plataforma.
+              </p>
+            </div>
+
+            <button
+              onClick={loadAccounting}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d6a443]/30 bg-[#d6a443]/10 px-5 py-3 text-sm font-bold text-[#e8bd6b] shadow-lg transition hover:bg-[#d6a443]/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span className={loading ? "animate-spin" : ""}>↻</span>
+              {loading ? "Actualizando..." : "Actualizar datos"}
+            </button>
+          </div>
+        </header>
 
         {/* ERROR */}
         {error && (
-          <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
-            <p className="font-semibold text-red-400">
+          <div className="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-5">
+            <p className="font-bold text-red-400">
               Error al cargar la contabilidad
             </p>
-
             <p className="mt-2 break-words text-sm text-red-300">
               {error}
             </p>
-
             <p className="mt-3 text-xs text-gray-400">
-              Comprueba que has iniciado sesión con una cuenta autorizada
-              como administrador.
+              Comprueba que has iniciado sesión con una cuenta autorizada como administrador.
             </p>
           </div>
         )}
 
         {/* CARGANDO */}
         {loading && !stats && (
-          <div className="rounded-2xl border border-white/10 bg-[#151923] p-10 text-center">
-            <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-gray-600 border-t-white" />
-
-            <p className="text-gray-300">
-              Cargando estadísticas financieras...
+          <div className="rounded-2xl border border-white/10 bg-[#151c28] p-12 text-center">
+            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-gray-700 border-t-[#d6a443]" />
+            <p className="text-sm text-gray-300">
+              Cargando información financiera...
             </p>
           </div>
         )}
 
-        {/* ESTADÍSTICAS */}
+        {/* CONTENIDO */}
         {stats && (
           <>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold">
-                Resumen financiero
-              </h2>
+            {/* RESUMEN */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold sm:text-xl">
+                  Resumen financiero
+                </h2>
+                <p className="mt-1 text-xs text-gray-500">
+                  Indicadores generales de SG INVEST
+                </p>
+              </div>
 
-              <span className="rounded-full border border-white/10 bg-[#151923] px-3 py-1 text-xs text-gray-400">
-                Moneda: USDT
+              <span className="rounded-full border border-[#d6a443]/20 bg-[#d6a443]/10 px-4 py-2 text-xs font-bold tracking-wider text-[#e8bd6b]">
+                ● USDT
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {/* TARJETAS */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
 
               <StatCard
                 title="Dinero ingresado"
                 value={formatUSDT(stats.deposits)}
                 description="Depósitos externos confirmados y acreditados."
+                icon="↓"
                 color="text-emerald-400"
+                accent="bg-emerald-500"
               />
 
               <StatCard
@@ -208,114 +248,152 @@ export default function AccountingPage() {
                     ? formatUSDT(stats.withdrawals)
                     : "No disponible"
                 }
-                description="Retiros externos. Se mostrará cuando exista un registro verificable."
+                description="Retiros externos con registro verificable."
+                icon="↑"
                 color="text-orange-400"
+                accent="bg-orange-500"
               />
 
               <StatCard
-                title="Dinero gastado en trading"
+                title="Gasto en trading"
                 value={formatUSDT(stats.trading_spent)}
-                description="Comisiones de trading más pérdidas de posiciones."
+                description="Comisiones más pérdidas de posiciones."
+                icon="↗"
                 color="text-red-400"
+                accent="bg-red-500"
               />
 
               <StatCard
-                title="Comisiones de trading"
+                title="Comisiones"
                 value={formatUSDT(stats.trading_fees)}
-                description="Total de comisiones cobradas por apertura y cierre."
+                description="Comisiones registradas en aperturas y cierres."
+                icon="⌁"
                 color="text-orange-300"
+                accent="bg-orange-400"
               />
 
               <StatCard
                 title="Pérdidas en trading"
                 value={formatUSDT(stats.trading_losses)}
-                description="Pérdidas brutas registradas en posiciones cerradas."
+                description="Pérdidas brutas de posiciones cerradas."
+                icon="↘"
                 color="text-red-400"
+                accent="bg-red-500"
               />
 
               <StatCard
                 title="Ganancias en trading"
                 value={formatUSDT(stats.trading_gains)}
-                description="Ganancias brutas de posiciones cerradas, antes de comisiones."
+                description="Ganancias brutas antes de descontar comisiones."
+                icon="↗"
                 color="text-emerald-400"
+                accent="bg-emerald-500"
               />
 
               <StatCard
-                title="Ganancia de inversión automática"
+                title="Inversión automática"
                 value={formatUSDT(stats.automatic_profit)}
-                description="Ganancia acumulada generada por las inversiones automáticas."
+                description="Ganancias acumuladas generadas por las inversiones."
+                icon="◈"
                 color="text-emerald-400"
+                accent="bg-emerald-500"
               />
 
               <StatCard
-                title="Dinero congelado"
+                title="Capital congelado"
                 value={formatUSDT(stats.frozen_capital)}
-                description="Capital principal que permanece bloqueado en inversiones activas."
+                description="Capital principal en inversiones automáticas activas."
+                icon="❄"
                 color="text-blue-400"
+                accent="bg-blue-500"
               />
-
             </div>
 
-            {/* RESULTADO NETO DE TRADING */}
-            <div className="mt-6 rounded-2xl border border-white/10 bg-[#151923] p-5">
-              <h2 className="text-lg font-bold">
-                Resultado neto del trading
-              </h2>
+            {/* RESULTADO NETO */}
+            <section className="relative mt-7 overflow-hidden rounded-2xl border border-[#d6a443]/20 bg-gradient-to-br from-[#20202a] via-[#171c28] to-[#111722] p-5 shadow-xl sm:p-7">
+              <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#d6a443]/[0.07] blur-3xl" />
 
-              <p className="mt-2 text-sm text-gray-400">
-                Ganancias menos pérdidas y comisiones.
-              </p>
+              <div className="relative">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d6a443]">
+                      Balance de trading
+                    </p>
+                    <h2 className="mt-2 text-xl font-extrabold sm:text-2xl">
+                      Resultado neto
+                    </h2>
+                    <p className="mt-1 text-xs text-gray-400">
+                      Ganancias menos pérdidas y comisiones.
+                    </p>
+                  </div>
 
-              <p
-                className={`mt-4 text-3xl font-bold ${
-                  stats.trading_gains -
-                    stats.trading_losses -
-                    stats.trading_fees >=
-                  0
-                    ? "text-emerald-400"
-                    : "text-red-400"
-                }`}
-              >
-                {formatUSDT(
-                  stats.trading_gains -
-                    stats.trading_losses -
-                    stats.trading_fees
-                )}
-              </p>
-            </div>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6a443]/20 bg-[#d6a443]/10 text-2xl text-[#e8bd6b]">
+                    $
+                  </div>
+                </div>
+
+                <p
+                  className={`mt-6 break-words text-3xl font-black tracking-tight sm:text-4xl ${
+                    netTrading >= 0
+                      ? "text-emerald-400"
+                      : "text-red-400"
+                  }`}
+                >
+                  {formatUSDT(netTrading)}
+                </p>
+
+                <p className="mt-2 text-xs text-gray-500">
+                  Resultado calculado con las posiciones cerradas registradas.
+                </p>
+              </div>
+            </section>
 
             {/* INFORMACIÓN */}
-            <div className="mt-6 rounded-2xl border border-white/10 bg-[#111722] p-5">
-              <h3 className="font-semibold">
-                Información contable
-              </h3>
+            <section className="mt-7 rounded-2xl border border-white/[0.08] bg-[#131a25] p-5 sm:p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d6a443]/10 text-lg text-[#e8bd6b]">
+                  ℹ
+                </div>
 
-              <ul className="mt-3 space-y-2 text-sm text-gray-400">
-                <li>
-                  • Los depósitos contabilizados son únicamente los acreditados.
-                </li>
+                <div>
+                  <h3 className="font-bold">
+                    Información contable
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Criterios utilizados para calcular los indicadores.
+                  </p>
+                </div>
+              </div>
 
-                <li>
-                  • Las transferencias entre billeteras internas no cuentan como retiros externos.
-                </li>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {[
+                  "Solo se contabilizan depósitos externos confirmados y acreditados.",
+                  "Las transferencias entre billeteras internas no cuentan como retiros externos.",
+                  "Las comisiones no se suman dos veces.",
+                  "La ganancia automática incluye beneficios ya retirados y acumulados.",
+                  "El capital congelado solo incluye inversiones activas.",
+                ].map((item, index) => (
+                  <div
+                    key={index}
+                    className="flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
+                  >
+                    <span className="text-[#d6a443]">✓</span>
+                    <p className="text-xs leading-relaxed text-gray-400">
+                      {item}
+                    </p>
+                  </div>
+                ))}
+              </div>
 
-                <li>
-                  • Las comisiones no se suman dos veces.
-                </li>
-
-                <li>
-                  • La ganancia automática incluye beneficios ya retirados y acumulados.
-                </li>
-
-                <li>
-                  • El capital congelado solo incluye inversiones activas.
-                </li>
-              </ul>
-
-              <p className="mt-5 border-t border-white/10 pt-4 text-xs text-gray-500">
-                Última actualización: {lastUpdate || "Pendiente"}
-              </p>
-            </div>
+              <div className="mt-6 border-t border-white/[0.07] pt-4">
+                <p className="text-xs text-gray-500">
+                  Última actualización
+                </p>
+                <p className="mt-1 text-sm font-medium text-gray-300">
+                  {lastUpdate || "Pendiente"}
+                </p>
+              </div>
+            </section>
           </>
         )}
       </div>
