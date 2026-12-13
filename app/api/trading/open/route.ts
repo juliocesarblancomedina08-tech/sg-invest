@@ -6,7 +6,6 @@ import { supabaseAdmin } from "../../../../lib/supabase-admin";
 export const dynamic = "force-dynamic";
 
 async function getTrustedPrice(): Promise<number> {
-  // Fuente principal: Binance.
   try {
     const url = new URL(
       "https://api.binance.com/api/v3/ticker/price"
@@ -15,7 +14,7 @@ async function getTrustedPrice(): Promise<number> {
 
     const response = await fetch(url.toString(), {
       cache: "no-store",
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!response.ok) {
@@ -35,31 +34,37 @@ async function getTrustedPrice(): Promise<number> {
 
     return price;
   } catch (error) {
-    console.error("Binance falló al abrir posición:", error);
+    console.error("Binance falló:", error);
   }
 
-  // Respaldo: Coinbase BTC-USDT.
-  const response = await fetch(
-    "https://api.exchange.coinbase.com/products/BTC-USDT/ticker",
-    {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(8000)
+  try {
+    const response = await fetch(
+      "https://api.exchange.coinbase.com/products/BTC-USDT/ticker",
+      {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Coinbase no disponible");
     }
-  );
 
-  if (!response.ok) {
-    throw new Error("No hay una fuente de precio BTC/USDT disponible");
+    const data = await response.json();
+    const price = Number(data.price);
+
+    if (!Number.isFinite(price) || price <= 0) {
+      throw new Error("Precio de Coinbase inválido");
+    }
+
+    return price;
+  } catch (error) {
+    console.error("Coinbase falló:", error);
+    throw new Error(
+      "No hay una fuente de precio BTC/USDT disponible."
+    );
   }
-
-  const data = await response.json();
-  const price = Number(data.price);
-
-  if (!Number.isFinite(price) || price <= 0) {
-    throw new Error("Precio de Coinbase inválido");
-  }
-
-  return price;
 }
 
 export async function POST(request: NextRequest) {
@@ -68,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json(
-        { success: false, error: "No autorizado" },
+        { success: false, error: "No autorizado." },
         { status: 401 }
       );
     }
@@ -81,21 +86,21 @@ export async function POST(request: NextRequest) {
 
     if (side !== "long" && side !== "short") {
       return NextResponse.json(
-        { success: false, error: "Tipo de operación inválido" },
+        { success: false, error: "Tipo de operación inválido." },
         { status: 400 }
       );
     }
 
     if (![1, 2, 5, 10, 20, 50, 100].includes(leverage)) {
       return NextResponse.json(
-        { success: false, error: "Apalancamiento inválido" },
+        { success: false, error: "Apalancamiento inválido." },
         { status: 400 }
       );
     }
 
     if (!Number.isFinite(margin) || margin <= 0) {
       return NextResponse.json(
-        { success: false, error: "Margen inválido" },
+        { success: false, error: "Margen inválido." },
         { status: 400 }
       );
     }
@@ -109,27 +114,39 @@ export async function POST(request: NextRequest) {
         p_side: side,
         p_leverage: leverage,
         p_margin: margin,
-        p_price: price
+        p_price: price,
       }
     );
 
     if (error) {
-      console.error("Error abriendo posición:", error);
+      console.error("RPC sg_futures_open_position:", {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      });
 
       return NextResponse.json(
         {
           success: false,
-          error: "No se pudo abrir la operación."
+          error: `Error de Supabase: ${error.message}`,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
         },
         { status: 400 }
       );
     }
 
     if (!data || data.success !== true) {
+      console.error("La función SQL rechazó la operación:", data);
+
       return NextResponse.json(
         {
           success: false,
-          error: data?.error || "La operación no pudo completarse."
+          error:
+            data?.error ||
+            "La función SQL no pudo completar la operación.",
         },
         { status: 400 }
       );
@@ -143,7 +160,7 @@ export async function POST(request: NextRequest) {
       symbol: "BTC/USDT",
       leverage,
       side,
-      margin
+      margin,
     });
   } catch (error) {
     console.error("Error en apertura de futuros:", error);
@@ -151,7 +168,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: "Error interno al abrir la operación."
+        error:
+          error instanceof Error
+            ? error.message
+            : "Error interno al abrir la operación.",
       },
       { status: 500 }
     );
