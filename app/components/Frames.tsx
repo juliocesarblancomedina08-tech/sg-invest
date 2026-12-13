@@ -1,66 +1,29 @@
-
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 type FrameLevel = "basic" | "elite" | "diamond" | "legend" | "none" | null;
 
-interface FrameProps {
+type FrameProps = {
   level: FrameLevel;
   children: ReactNode;
-}
+};
 
 // =============================================
-// MARCO PARA EL AVATAR
+// AVATAR FRAME
 // =============================================
 
 export function AvatarFrame({ level, children }: FrameProps) {
-  if (!level || level === "none") {
-    return <>{children}</>;
-  }
+  if (!level || level === "none") return <>{children}</>;
 
   return (
     <>
-      <div className={`sg-avatar-frame sg-avatar-frame--${level}`}>
-        <div className="sg-avatar-frame__inner">
+      <div className={`sg-frame-avatar sg-frame-avatar--${level}`}>
+        <div className="sg-frame-avatar__photo">
           {children}
         </div>
 
-        <span className="sg-avatar-frame__side sg-avatar-frame__side--left" />
-        <span className="sg-avatar-frame__side sg-avatar-frame__side--right" />
-
-        {level === "basic" && (
-          <>
-            <span className="sg-avatar-frame__star" />
-            <span className="sg-avatar-frame__detail sg-avatar-frame__detail--top" />
-          </>
-        )}
-
-        {level === "elite" && (
-          <>
-            <span className="sg-avatar-frame__crown" />
-            <span className="sg-avatar-frame__gem sg-avatar-frame__gem--bottom" />
-          </>
-        )}
-
-        {level === "diamond" && (
-          <>
-            <span className="sg-avatar-frame__gem sg-avatar-frame__gem--top" />
-            <span className="sg-avatar-frame__gem sg-avatar-frame__gem--bottom" />
-            <span className="sg-avatar-frame__wing sg-avatar-frame__wing--left" />
-            <span className="sg-avatar-frame__wing sg-avatar-frame__wing--right" />
-          </>
-        )}
-
-        {level === "legend" && (
-          <>
-            <span className="sg-avatar-frame__crown" />
-            <span className="sg-avatar-frame__gem sg-avatar-frame__gem--top" />
-            <span className="sg-avatar-frame__gem sg-avatar-frame__gem--bottom" />
-            <span className="sg-avatar-frame__wing sg-avatar-frame__wing--left" />
-            <span className="sg-avatar-frame__wing sg-avatar-frame__wing--right" />
-          </>
-        )}
+        <AvatarArtwork level={level} />
       </div>
 
       <FrameStyles />
@@ -69,40 +32,310 @@ export function AvatarFrame({ level, children }: FrameProps) {
 }
 
 // =============================================
-// MARCO PARA EL NOMBRE
+// SVG ARTWORK FOR AVATARS
+// =============================================
+
+function AvatarArtwork({ level }: { level: Exclude<FrameLevel, "none" | null> }) {
+  const id = useId().replace(/:/g, "");
+  const gold = `gold-${id}`;
+  const silver = `silver-${id}`;
+  const purple = `purple-${id}`;
+  const crystal = `crystal-${id}`;
+  const glow = `glow-${id}`;
+
+  return (
+    <svg
+      viewBox="0 0 200 200"
+      className="sg-frame-avatar__art"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gold} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFF7B8" />
+          <stop offset="25%" stopColor="#D88B16" />
+          <stop offset="50%" stopColor="#FFF0A0" />
+          <stop offset="75%" stopColor="#A65A0C" />
+          <stop offset="100%" stopColor="#FFE18A" />
+        </linearGradient>
+
+        <linearGradient id={silver} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="30%" stopColor="#91BCEB" />
+          <stop offset="55%" stopColor="#F4FBFF" />
+          <stop offset="80%" stopColor="#547BAF" />
+          <stop offset="100%" stopColor="#EAF8FF" />
+        </linearGradient>
+
+        <linearGradient id={purple} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFE8A0" />
+          <stop offset="35%" stopColor="#B34BEB" />
+          <stop offset="65%" stopColor="#64219E" />
+          <stop offset="100%" stopColor="#F5B5FF" />
+        </linearGradient>
+
+        <radialGradient id={crystal}>
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="35%" stopColor="#9AF5FF" />
+          <stop offset="75%" stopColor="#159DEB" />
+          <stop offset="100%" stopColor="#073D99" />
+        </radialGradient>
+
+        <filter id={glow} x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="3" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* BASE COMÚN: AROS METÁLICOS */}
+      <circle
+        cx="100"
+        cy="100"
+        r="76"
+        fill="none"
+        stroke={
+          level === "elite" ? `url(#${gold})`
+          : level === "legend" ? `url(#${purple})`
+          : `url(#${silver})`
+        }
+        strokeWidth="7"
+        filter={`url(#${glow})`}
+      />
+
+      <circle
+        cx="100"
+        cy="100"
+        r="69"
+        fill="none"
+        stroke={
+          level === "elite" ? "#FFD56B"
+          : level === "legend" ? "#C35AFF"
+          : level === "diamond" ? "#37DFFF"
+          : "#DCEEFF"
+        }
+        strokeWidth="2"
+      />
+
+      {/* DETALLES METÁLICOS LATERALES */}
+      <path
+        d="M27 72 L13 57 L24 91 L34 83 Z"
+        fill={level === "elite" ? `url(#${gold})` : level === "legend" ? `url(#${purple})` : `url(#${silver})`}
+        stroke="#FFFFFF"
+        strokeOpacity=".65"
+        strokeWidth="1"
+      />
+
+      <path
+        d="M173 72 L187 57 L176 91 L166 83 Z"
+        fill={level === "elite" ? `url(#${gold})` : level === "legend" ? `url(#${purple})` : `url(#${silver})`}
+        stroke="#FFFFFF"
+        strokeOpacity=".65"
+        strokeWidth="1"
+      />
+
+      {/* BÁSICO: ESTRELLA Y PLACAS DE PLATA */}
+      {level === "basic" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M100 160 L108 177 L127 179 L113 192 L117 210 L100 201 L83 210 L87 192 L73 179 L92 177 Z"
+            fill={`url(#${silver})`}
+            stroke="#FFFFFF"
+            strokeWidth="2"
+          />
+          <path
+            d="M45 36 L61 43 L48 57 L37 48 Z"
+            fill={`url(#${silver})`}
+            stroke="#FFFFFF"
+          />
+          <path
+            d="M155 36 L139 43 L152 57 L163 48 Z"
+            fill={`url(#${silver})`}
+            stroke="#FFFFFF"
+          />
+          <path
+            d="M100 17 L104 25 L113 28 L104 31 L100 40 L96 31 L87 28 L96 25 Z"
+            fill="#DDF5FF"
+          />
+        </g>
+      )}
+
+      {/* ÉLITE: CORONA DORADA Y LAURELES */}
+      {level === "elite" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M65 39 L57 12 L82 29 L100 4 L118 29 L143 12 L135 39 Z"
+            fill={`url(#${gold})`}
+            stroke="#FFF0A0"
+            strokeWidth="2"
+          />
+          <path
+            d="M65 39 Q100 49 135 39 L130 49 Q100 57 70 49 Z"
+            fill="#A65A0C"
+            stroke="#FFE18A"
+            strokeWidth="2"
+          />
+          <path
+            d="M100 17 L110 30 L100 42 L90 30 Z"
+            fill={`url(#${crystal})`}
+            stroke="#FFF0A0"
+            strokeWidth="2"
+          />
+
+          <g fill={`url(#${gold})`} stroke="#FFE6A0" strokeWidth="1">
+            <path d="M35 108 Q13 83 27 65 Q47 79 35 108Z" />
+            <path d="M39 130 Q13 117 18 98 Q40 103 39 130Z" />
+            <path d="M48 148 Q24 150 20 130 Q42 126 48 148Z" />
+            <path d="M165 108 Q187 83 173 65 Q153 79 165 108Z" />
+            <path d="M161 130 Q187 117 182 98 Q160 103 161 130Z" />
+            <path d="M152 148 Q176 150 180 130 Q158 126 152 148Z" />
+          </g>
+
+          <path
+            d="M100 163 L119 181 L100 199 L81 181 Z"
+            fill={`url(#${gold})`}
+            stroke="#FFF1A8"
+            strokeWidth="2"
+          />
+        </g>
+      )}
+
+      {/* DIAMANTE: CRISTALES Y ALAS */}
+      {level === "diamond" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M100 3 L125 28 L100 56 L75 28 Z"
+            fill={`url(#${crystal})`}
+            stroke="#E1FFFF"
+            strokeWidth="3"
+          />
+          <path
+            d="M100 3 L100 56 M75 28 L125 28"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+          />
+
+          <path
+            d="M28 120 L8 93 L33 101 L20 77 L52 94 L43 115 Z"
+            fill={`url(#${crystal})`}
+            stroke="#C9FFFF"
+            strokeWidth="2"
+          />
+          <path
+            d="M172 120 L192 93 L167 101 L180 77 L148 94 L157 115 Z"
+            fill={`url(#${crystal})`}
+            stroke="#C9FFFF"
+            strokeWidth="2"
+          />
+
+          <path
+            d="M100 154 L125 180 L100 207 L75 180 Z"
+            fill={`url(#${crystal})`}
+            stroke="#E1FFFF"
+            strokeWidth="3"
+          />
+          <path
+            d="M100 154 L100 207 M75 180 L125 180"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+          />
+
+          <path
+            d="M48 151 L68 160 L81 177 L54 169 Z"
+            fill="#C9F9FF"
+            stroke="#168DE5"
+            strokeWidth="2"
+          />
+          <path
+            d="M152 151 L132 160 L119 177 L146 169 Z"
+            fill="#C9F9FF"
+            stroke="#168DE5"
+            strokeWidth="2"
+          />
+        </g>
+      )}
+
+      {/* LEYENDA: CORONA REAL, ALAS Y CRISTALES VIOLETAS */}
+      {level === "legend" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M61 40 L51 9 L79 29 L100 0 L121 29 L149 9 L139 40 Z"
+            fill={`url(#${gold})`}
+            stroke="#FFF0A0"
+            strokeWidth="2"
+          />
+          <path
+            d="M61 40 Q100 53 139 40 L133 51 Q100 61 67 51 Z"
+            fill="#7D3C13"
+            stroke="#FFE18A"
+            strokeWidth="2"
+          />
+          <path
+            d="M100 12 L114 29 L100 46 L86 29 Z"
+            fill={`url(#${purple})`}
+            stroke="#FFE9FF"
+            strokeWidth="2"
+          />
+
+          <g fill={`url(#${purple})`} stroke="#F0C7FF" strokeWidth="1.5">
+            <path d="M32 116 Q4 90 21 62 Q47 76 32 116Z" />
+            <path d="M37 139 Q8 125 15 101 Q42 108 37 139Z" />
+            <path d="M49 157 Q19 163 17 137 Q42 130 49 157Z" />
+            <path d="M168 116 Q196 90 179 62 Q153 76 168 116Z" />
+            <path d="M163 139 Q192 125 185 101 Q158 108 163 139Z" />
+            <path d="M151 157 Q181 163 183 137 Q158 130 151 157Z" />
+          </g>
+
+          <path
+            d="M100 153 L124 178 L100 205 L76 178 Z"
+            fill={`url(#${purple})`}
+            stroke="#FFE7A0"
+            strokeWidth="3"
+          />
+          <path
+            d="M100 153 L100 205 M76 178 L124 178"
+            stroke="#FFE7FF"
+            strokeWidth="1.5"
+          />
+
+          <path
+            d="M43 153 L58 142 L70 159 L58 170 Z"
+            fill={`url(#${gold})`}
+            stroke="#FFE7A0"
+          />
+          <path
+            d="M157 153 L142 142 L130 159 L142 170 Z"
+            fill={`url(#${gold})`}
+            stroke="#FFE7A0"
+          />
+
+          <path
+            d="M19 46 L23 55 L32 59 L23 63 L19 72 L15 63 L6 59 L15 55 Z"
+            fill="#FFF0A8"
+          />
+          <path
+            d="M181 46 L185 55 L194 59 L185 63 L181 72 L177 63 L168 59 L177 55 Z"
+            fill="#FFF0A8"
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// =============================================
+// NAME FRAME
 // =============================================
 
 export function NameFrame({ level, children }: FrameProps) {
-  if (!level || level === "none") {
-    return <>{children}</>;
-  }
+  if (!level || level === "none") return <>{children}</>;
 
   return (
     <>
-      <div className={`sg-name-frame sg-name-frame--${level}`}>
-        <span className="sg-name-frame__decoration sg-name-frame__decoration--left" />
-
-        {level === "basic" && (
-          <span className="sg-name-frame__emblem sg-name-frame__emblem--star" />
-        )}
-
-        {level === "elite" && (
-          <span className="sg-name-frame__emblem sg-name-frame__emblem--crown" />
-        )}
-
-        {level === "diamond" && (
-          <span className="sg-name-frame__emblem sg-name-frame__emblem--diamond" />
-        )}
-
-        {level === "legend" && (
-          <span className="sg-name-frame__emblem sg-name-frame__emblem--legend" />
-        )}
-
-        <span className="sg-name-frame__content">
-          {children}
-        </span>
-
-        <span className="sg-name-frame__decoration sg-name-frame__decoration--right" />
+      <div className={`sg-frame-name sg-frame-name--${level}`}>
+        <NameArtwork level={level} />
+        <span className="sg-frame-name__content">{children}</span>
       </div>
 
       <FrameStyles />
@@ -111,571 +344,308 @@ export function NameFrame({ level, children }: FrameProps) {
 }
 
 // =============================================
-// ESTILOS DE TODOS LOS MARCOS
+// SVG ARTWORK FOR NAMES
+// =============================================
+
+function NameArtwork({ level }: { level: Exclude<FrameLevel, "none" | null> }) {
+  const id = useId().replace(/:/g, "");
+  const metal = `name-metal-${id}`;
+  const shine = `name-shine-${id}`;
+  const glow = `name-glow-${id}`;
+
+  const colors = {
+    basic: ["#F4FBFF", "#789BC7", "#315A91"],
+    elite: ["#FFF1A8", "#E8A526", "#78400D"],
+    diamond: ["#E3FFFF", "#36DFFF", "#0755B5"],
+    legend: ["#FFF0B0", "#C45AFF", "#64169B"],
+  }[level];
+
+  return (
+    <svg 
+      viewBox="0 0 360 90" 
+      className="sg-frame-name__art" 
+      aria-hidden="true"
+      preserveAspectRatio="none" // CLAVE: Permite que el SVG se estire horizontalmente sin deformarse
+    >
+      <defs>
+        <linearGradient id={metal} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={colors[0]} />
+          <stop offset="45%" stopColor={colors[1]} />
+          <stop offset="100%" stopColor={colors[2]} />
+        </linearGradient>
+
+        <linearGradient id={shine} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor={colors[2]} />
+          <stop offset="50%" stopColor={colors[0]} />
+          <stop offset="100%" stopColor={colors[1]} />
+        </linearGradient>
+
+        <filter id={glow}>
+          <feGaussianBlur stdDeviation="2.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* PLACA PRINCIPAL */}
+      <path
+        d="M27 15 L333 15 L352 45 L333 75 L27 75 L8 45 Z"
+        fill="#06152B"
+        stroke={`url(#${metal})`}
+        strokeWidth="8"
+        filter={`url(#${glow})`}
+      />
+
+      <path
+        d="M34 23 L326 23 L342 45 L326 67 L34 67 L18 45 Z"
+        fill="#102642"
+        stroke={`url(#${shine})`}
+        strokeWidth="2"
+      />
+
+      <path
+        d="M45 18 L315 18"
+        stroke={colors[0]}
+        strokeWidth="2"
+        opacity=".8"
+      />
+
+      <path
+        d="M45 72 L315 72"
+        stroke={colors[1]}
+        strokeWidth="2"
+        opacity=".8"
+      />
+
+      {/* DETALLES LATERALES */}
+      <path
+        d="M8 45 L28 31 L28 59 Z"
+        fill={`url(#${metal})`}
+        stroke={colors[0]}
+      />
+      <path
+        d="M352 45 L332 31 L332 59 Z"
+        fill={`url(#${metal})`}
+        stroke={colors[0]}
+      />
+
+      {level === "basic" && (
+        <g>
+          <path
+            d="M43 28 L49 39 L62 40 L52 49 L55 62 L43 55 L31 62 L34 49 L24 40 L37 39 Z"
+            fill={`url(#${metal})`}
+            stroke={colors[0]}
+            strokeWidth="2"
+          />
+          <path d="M317 31 L328 45 L317 59" fill="none" stroke={colors[0]} strokeWidth="3" />
+        </g>
+      )}
+
+      {level === "elite" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M35 35 L28 11 L48 27 L60 5 L72 27 L91 11 L84 38 Z"
+            fill={`url(#${metal})`}
+            stroke={colors[0]}
+            strokeWidth="2"
+          />
+          <path
+            d="M35 35 Q60 44 84 38 L80 46 L39 46 Z"
+            fill={colors[2]}
+            stroke={colors[0]}
+          />
+        </g>
+      )}
+
+      {level === "diamond" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M48 10 L72 45 L48 80 L24 45 Z"
+            fill={`url(#${metal})`}
+            stroke={colors[0]}
+            strokeWidth="2"
+          />
+          <path
+            d="M48 10 L48 80 M24 45 L72 45"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+          />
+        </g>
+      )}
+
+      {level === "legend" && (
+        <g filter={`url(#${glow})`}>
+          <path
+            d="M35 35 L28 8 L48 26 L60 0 L72 26 L92 8 L85 39 Z"
+            fill={`url(#${metal})`}
+            stroke="#FFE8A0"
+            strokeWidth="2"
+          />
+          <path
+            d="M35 35 Q60 45 85 39 L80 48 L40 48 Z"
+            fill={colors[2]}
+            stroke="#FFE8A0"
+          />
+          <path
+            d="M60 13 L71 27 L60 40 L49 27 Z"
+            fill="#8E28C7"
+            stroke="#FFE8FF"
+            strokeWidth="2"
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// =============================================
+// ESTILOS
 // =============================================
 
 function FrameStyles() {
   return (
-    <style>{`
-
+    <style jsx global>{`
       /* =====================================
-         AVATAR - ESTRUCTURA GENERAL
+         AVATAR
       ===================================== */
-
-      .sg-avatar-frame {
-        --frame-main: #a9b8cc;
-        --frame-light: #eaf6ff;
-        --frame-dark: #304b72;
-        --frame-glow: rgba(40, 140, 255, .65);
-
+      .sg-frame-avatar {
         position: relative;
         display: inline-grid;
         place-items: center;
-        padding: 8px;
-        border-radius: 50%;
         isolation: isolate;
-        box-sizing: border-box;
-
-        background:
-          conic-gradient(
-            from 0deg,
-            var(--frame-dark),
-            var(--frame-light),
-            var(--frame-main),
-            var(--frame-dark),
-            var(--frame-light),
-            var(--frame-main),
-            var(--frame-dark)
-          );
-
-        box-shadow:
-          0 0 9px var(--frame-glow),
-          0 0 20px var(--frame-glow),
-          inset 0 0 9px rgba(255,255,255,.8);
+        line-height: 0;
+        overflow: visible;
+        padding: 8px; /* Añadido para que el SVG no se corte */
       }
 
-      .sg-avatar-frame::before {
-        content: "";
-        position: absolute;
-        inset: 3px;
-        border: 2px solid var(--frame-light);
-        border-radius: 50%;
-        pointer-events: none;
-        z-index: 3;
-        box-shadow:
-          inset 0 0 7px var(--frame-glow),
-          0 0 7px var(--frame-glow);
-      }
-
-      .sg-avatar-frame::after {
-        content: "";
-        position: absolute;
-        inset: -5px;
-        border: 2px solid var(--frame-main);
-        border-radius: 50%;
-        opacity: .65;
-        pointer-events: none;
-        z-index: -1;
-      }
-
-      .sg-avatar-frame__inner {
+      .sg-frame-avatar__photo {
         position: relative;
-        z-index: 2;
+        z-index: 1;
         display: grid;
         place-items: center;
+        width: 100%;
+        height: 100%;
         overflow: hidden;
         border-radius: 50%;
         background: #071326;
       }
 
-      .sg-avatar-frame__inner > * {
+      .sg-frame-avatar__photo > img {
         display: block;
-        max-width: 100%;
-        max-height: 100%;
-        border-radius: 50%;
+        width: 100%;
+        height: 100%;
         object-fit: cover;
-      }
-
-      .sg-avatar-frame__side {
-        position: absolute;
-        z-index: 4;
-        top: 27%;
-        width: 13px;
-        height: 46%;
-        background: linear-gradient(
-          90deg,
-          var(--frame-dark),
-          var(--frame-light),
-          var(--frame-main)
-        );
-        border: 1px solid var(--frame-light);
-        filter: drop-shadow(0 0 5px var(--frame-glow));
-      }
-
-      .sg-avatar-frame__side--left {
-        left: -3px;
-        clip-path: polygon(100% 0, 100% 100%, 0 75%, 25% 50%, 0 25%);
-      }
-
-      .sg-avatar-frame__side--right {
-        right: -3px;
-        clip-path: polygon(0 0, 100% 25%, 75% 50%, 100% 75%, 0 100%);
-      }
-
-      /* =====================================
-         BÁSICO - PLATA Y AZUL
-      ===================================== */
-
-      .sg-avatar-frame--basic {
-        --frame-main: #9eafc7;
-        --frame-light: #f0f7ff;
-        --frame-dark: #315c9a;
-        --frame-glow: rgba(0, 115, 255, .75);
-      }
-
-      .sg-avatar-frame--basic .sg-avatar-frame__star {
-        position: absolute;
-        z-index: 5;
-        bottom: -7px;
-        left: 50%;
-        width: 25px;
-        height: 25px;
-        transform: translateX(-50%);
-        background: linear-gradient(135deg, #fff, #9dbce4, #496b9e);
-        clip-path: polygon(
-          50% 0, 62% 35%, 100% 38%, 70% 60%,
-          80% 100%, 50% 77%, 20% 100%, 30% 60%,
-          0 38%, 38% 35%
-        );
-        filter: drop-shadow(0 0 5px #4eaaff);
-      }
-
-      .sg-avatar-frame--basic .sg-avatar-frame__detail {
-        position: absolute;
-        top: -4px;
-        left: 50%;
-        width: 30px;
-        height: 8px;
-        transform: translateX(-50%);
-        background: linear-gradient(90deg, transparent, #fff, #27aaff, transparent);
         border-radius: 50%;
-        box-shadow: 0 0 9px #168dff;
+      }
+
+      .sg-frame-avatar__art {
+        position: absolute;
+        z-index: 2;
+        inset: -10%; /* Ajustado para no salirse del contenedor padre */
+        width: 120%;
+        height: 120%;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .sg-frame-avatar--basic {
+        filter: drop-shadow(0 0 5px rgba(35, 140, 255, .55));
+      }
+
+      .sg-frame-avatar--elite {
+        filter: drop-shadow(0 0 6px rgba(255, 181, 27, .6));
+      }
+
+      .sg-frame-avatar--diamond {
+        filter: drop-shadow(0 0 7px rgba(0, 191, 255, .65));
+      }
+
+      .sg-frame-avatar--legend {
+        filter: drop-shadow(0 0 9px rgba(192, 44, 255, .75));
+        animation: sgLegendAvatarGlow 2.8s ease-in-out infinite alternate;
+      }
+
+      @keyframes sgLegendAvatarGlow {
+        from { filter: drop-shadow(0 0 5px rgba(192, 44, 255, .5)); }
+        to { filter: drop-shadow(0 0 15px rgba(192, 44, 255, 1)); }
       }
 
       /* =====================================
-         ÉLITE - ORO Y CORONA
+         NOMBRE
       ===================================== */
-
-      .sg-avatar-frame--elite {
-        --frame-main: #f6a800;
-        --frame-light: #fff2a8;
-        --frame-dark: #784000;
-        --frame-glow: rgba(255, 166, 0, .8);
-
-        background:
-          conic-gradient(
-            #693600,
-            #fff0a0,
-            #ffae00,
-            #fff7c2,
-            #9b5000,
-            #ffca35,
-            #693600
-          );
-      }
-
-      .sg-avatar-frame--elite .sg-avatar-frame__crown,
-      .sg-avatar-frame--legend .sg-avatar-frame__crown {
-        position: absolute;
-        z-index: 6;
-        top: -17px;
-        left: 50%;
-        width: 43px;
-        height: 29px;
-        transform: translateX(-50%);
-        background: linear-gradient(135deg, #fff5a3, #ffb000, #9b5100);
-        clip-path: polygon(
-          0 30%, 22% 48%, 25% 0, 50% 35%,
-          75% 0, 78% 48%, 100% 30%,
-          88% 100%, 12% 100%
-        );
-        filter: drop-shadow(0 0 7px var(--frame-glow));
-      }
-
-      .sg-avatar-frame--elite .sg-avatar-frame__gem--bottom {
-        position: absolute;
-        z-index: 6;
-        bottom: -9px;
-        left: 50%;
-        width: 27px;
-        height: 27px;
-        transform: translateX(-50%) rotate(45deg);
-        background: linear-gradient(135deg, #fff8bd, #ffbd17, #a85b00);
-        border: 2px solid #fff0a1;
-        box-shadow: 0 0 10px #ffb000;
-      }
-
-      /* =====================================
-         DIAMANTE - CRISTALES CIAN
-      ===================================== */
-
-      .sg-avatar-frame--diamond {
-        --frame-main: #00c8ff;
-        --frame-light: #d7fbff;
-        --frame-dark: #0754b7;
-        --frame-glow: rgba(0, 195, 255, .9);
-
-        background:
-          conic-gradient(
-            #063a9b,
-            #e0ffff,
-            #00c8ff,
-            #1451c2,
-            #b7f8ff,
-            #0878e8,
-            #063a9b
-          );
-      }
-
-      .sg-avatar-frame__gem {
-        position: absolute;
-        z-index: 6;
-        width: 28px;
-        height: 28px;
-        transform: translateX(-50%) rotate(45deg);
-        background: linear-gradient(
-          135deg,
-          #ffffff,
-          #5be8ff,
-          #0879df,
-          #c5ffff
-        );
-        border: 2px solid #d9ffff;
-        box-shadow: 0 0 12px #00cfff;
-        clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%);
-      }
-
-      .sg-avatar-frame__gem--top {
-        top: -10px;
-        left: 50%;
-      }
-
-      .sg-avatar-frame__gem--bottom {
-        bottom: -10px;
-        left: 50%;
-      }
-
-      .sg-avatar-frame__wing {
-        position: absolute;
-        z-index: 5;
-        bottom: 4px;
-        width: 37px;
-        height: 22px;
-        background: linear-gradient(135deg, #e8ffff, #00aaff, #0751b5);
-        border: 1px solid #b8f8ff;
-        filter: drop-shadow(0 0 5px #00cfff);
-      }
-
-      .sg-avatar-frame__wing--left {
-        left: -13px;
-        transform: rotate(25deg);
-        clip-path: polygon(0 0, 100% 20%, 80% 100%, 40% 60%);
-      }
-
-      .sg-avatar-frame__wing--right {
-        right: -13px;
-        transform: scaleX(-1) rotate(25deg);
-        clip-path: polygon(0 0, 100% 20%, 80% 100%, 40% 60%);
-      }
-
-      /* =====================================
-         LEYENDA - ORO Y ENERGÍA VIOLETA
-      ===================================== */
-
-      .sg-avatar-frame--legend {
-        --frame-main: #d9a52e;
-        --frame-light: #fff0a8;
-        --frame-dark: #6122a5;
-        --frame-glow: rgba(184, 35, 255, .95);
-
-        background:
-          conic-gradient(
-            #6b249d,
-            #ffdc66,
-            #f49b00,
-            #8c24c7,
-            #ffe58a,
-            #bd36ff,
-            #6b249d
-          );
-
-        animation: sgLegendPulse 2.5s ease-in-out infinite alternate;
-      }
-
-      .sg-avatar-frame--legend::before {
-        border-color: #ffdf83;
-        box-shadow:
-          inset 0 0 12px #9f28ff,
-          0 0 12px #db38ff;
-      }
-
-      .sg-avatar-frame--legend::after {
-        border-color: #c24bff;
-        border-style: dashed;
-        opacity: .8;
-      }
-
-      .sg-avatar-frame--legend .sg-avatar-frame__gem {
-        background: linear-gradient(135deg, #fff3a0, #a523ff, #ffca39);
-        border-color: #ffe49a;
-        box-shadow: 0 0 15px #c52cff;
-      }
-
-      .sg-avatar-frame--legend .sg-avatar-frame__wing {
-        background: linear-gradient(135deg, #fff1a3, #d62cff, #6c168f);
-        border-color: #ffd76b;
-        filter: drop-shadow(0 0 7px #c72cff);
-      }
-
-      @keyframes sgLegendPulse {
-        from {
-          filter: drop-shadow(0 0 5px rgba(190, 35, 255, .5));
-        }
-        to {
-          filter: drop-shadow(0 0 15px rgba(190, 35, 255, 1));
-        }
-      }
-
-      /* =====================================
-         NOMBRE - ESTRUCTURA GENERAL
-      ===================================== */
-
-      .sg-name-frame {
-        --name-main: #a9b8cc;
-        --name-light: #f0f7ff;
-        --name-dark: #315c9a;
-        --name-glow: rgba(0, 115, 255, .6);
-
+      .sg-frame-name {
         position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 32px;
-        padding: 5px 22px;
         box-sizing: border-box;
+        min-width: 140px; /* Aumentado para dar espacio a los adornos */
+        min-height: 42px;
+        padding: 9px 45px; /* Aumentado para que el texto no toque las coronas */
         isolation: isolate;
-
-        color: var(--name-light);
+        white-space: nowrap;
+        line-height: 1.2;
+        color: #FFFFFF;
         font-size: 13px;
         font-weight: 900;
-        letter-spacing: .6px;
+        letter-spacing: .4px;
         text-transform: uppercase;
-        white-space: nowrap;
-
-        background: linear-gradient(
-          180deg,
-          #182d4c,
-          #07152c 55%,
-          #102c50
-        );
-
-        border: 2px solid var(--name-main);
-        clip-path: polygon(
-          7% 0, 93% 0, 100% 50%,
-          93% 100%, 7% 100%, 0 50%
-        );
-
-        box-shadow: 0 0 12px var(--name-glow);
-        filter: drop-shadow(0 0 5px var(--name-glow));
       }
 
-      .sg-name-frame__content {
+      .sg-frame-name__art {
+        position: absolute;
+        z-index: 0;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+
+      .sg-frame-name__content {
         position: relative;
-        z-index: 3;
+        z-index: 1;
+        display: block;
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
-        text-shadow: 0 1px 3px #000;
+        text-shadow: 0 2px 3px #000;
       }
 
-      .sg-name-frame__decoration {
-        position: absolute;
-        z-index: 2;
-        top: 50%;
-        width: 13px;
-        height: 70%;
-        transform: translateY(-50%);
-        background: linear-gradient(
-          90deg,
-          var(--name-dark),
-          var(--name-light),
-          var(--name-main)
-        );
-        opacity: .9;
+      .sg-frame-name--basic {
+        color: #F5FBFF;
+        filter: drop-shadow(0 0 5px rgba(35, 140, 255, .45));
       }
 
-      .sg-name-frame__decoration--left {
-        left: 2px;
-        clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
+      .sg-frame-name--elite {
+        color: #FFF1A8;
+        filter: drop-shadow(0 0 6px rgba(255, 181, 27, .55));
       }
 
-      .sg-name-frame__decoration--right {
-        right: 2px;
-        transform: translateY(-50%) scaleX(-1);
-        clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
+      .sg-frame-name--diamond {
+        color: #E3FFFF;
+        filter: drop-shadow(0 0 7px rgba(0, 191, 255, .6));
       }
 
-      .sg-name-frame__emblem {
-        position: absolute;
-        z-index: 4;
-        left: -2px;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 25px;
-        height: 25px;
-        filter: drop-shadow(0 0 5px var(--name-glow));
+      .sg-frame-name--legend {
+        color: #FFF0B0;
+        filter: drop-shadow(0 0 8px rgba(192, 44, 255, .7));
+        animation: sgLegendNameGlow 2.8s ease-in-out infinite alternate;
       }
 
-      /* =====================================
-         EMBLEMAS DE NOMBRE
-      ===================================== */
-
-      .sg-name-frame__emblem--star {
-        background: linear-gradient(135deg, #fff, #b4c9e9, #45699e);
-        clip-path: polygon(
-          50% 0, 62% 35%, 100% 38%, 70% 60%,
-          80% 100%, 50% 77%, 20% 100%, 30% 60%,
-          0 38%, 38% 35%
-        );
-      }
-
-      .sg-name-frame__emblem--crown {
-        width: 29px;
-        height: 24px;
-        background: linear-gradient(135deg, #fff5a3, #ffb000, #9b5100);
-        clip-path: polygon(
-          0 20%, 25% 45%, 30% 0, 50% 35%,
-          70% 0, 75% 45%, 100% 20%,
-          90% 100%, 10% 100%
-        );
-      }
-
-      .sg-name-frame__emblem--diamond {
-        width: 23px;
-        height: 27px;
-        background: linear-gradient(135deg, #fff, #00dfff, #0751b5);
-        clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%);
-      }
-
-      .sg-name-frame__emblem--legend {
-        width: 30px;
-        height: 28px;
-        background: linear-gradient(135deg, #fff0a0, #a522ff, #ffb900);
-        clip-path: polygon(
-          0 20%, 25% 45%, 30% 0, 50% 35%,
-          70% 0, 75% 45%, 100% 20%,
-          90% 100%, 10% 100%
-        );
-      }
-
-      /* =====================================
-         NOMBRE BÁSICO
-      ===================================== */
-
-      .sg-name-frame--basic {
-        --name-main: #a9c5e8;
-        --name-light: #f1f7ff;
-        --name-dark: #315c9a;
-        --name-glow: rgba(0, 125, 255, .8);
-      }
-
-      /* =====================================
-         NOMBRE ÉLITE
-      ===================================== */
-
-      .sg-name-frame--elite {
-        --name-main: #ffbd26;
-        --name-light: #fff2a6;
-        --name-dark: #884600;
-        --name-glow: rgba(255, 166, 0, .8);
-
-        background: linear-gradient(180deg, #56300a, #211000, #704000);
-      }
-
-      /* =====================================
-         NOMBRE DIAMANTE
-      ===================================== */
-
-      .sg-name-frame--diamond {
-        --name-main: #00d9ff;
-        --name-light: #d7ffff;
-        --name-dark: #0754b7;
-        --name-glow: rgba(0, 200, 255, .9);
-
-        background: linear-gradient(180deg, #075078, #04182f, #075078);
-      }
-
-      /* =====================================
-         NOMBRE LEYENDA
-      ===================================== */
-
-      .sg-name-frame--legend {
-        --name-main: #d8a5ff;
-        --name-light: #fff1c1;
-        --name-dark: #6819a5;
-        --name-glow: rgba(192, 35, 255, .95);
-
-        background: linear-gradient(
-          180deg,
-          #67138e,
-          #210d42,
-          #9a239e
-        );
-
-        border-color: #ffc84a;
-        animation: sgNameLegendPulse 2.5s ease-in-out infinite alternate;
-      }
-
-      .sg-name-frame--legend .sg-name-frame__content {
-        color: #fff2c4;
-        text-shadow:
-          0 0 5px #d62cff,
-          0 0 10px #a322ff,
-          0 2px 3px #000;
-      }
-
-      @keyframes sgNameLegendPulse {
-        from {
-          filter: drop-shadow(0 0 4px rgba(190, 35, 255, .5));
-        }
-        to {
-          filter: drop-shadow(0 0 12px rgba(190, 35, 255, 1));
-        }
-      }
-
-      /* =====================================
-         AJUSTES PARA PANTALLAS PEQUEÑAS
-      ===================================== */
-
-      @media (max-width: 480px) {
-        .sg-name-frame {
-          font-size: 11px;
-          min-height: 29px;
-          padding: 4px 19px;
-        }
-
-        .sg-name-frame__emblem {
-          transform: translateY(-50%) scale(.85);
-        }
+      @keyframes sgLegendNameGlow {
+        from { filter: drop-shadow(0 0 4px rgba(192, 44, 255, .5)); }
+        to { filter: drop-shadow(0 0 12px rgba(192, 44, 255, 1)); }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .sg-avatar-frame--legend,
-        .sg-name-frame--legend {
-          animation: none;
+        .sg-frame-avatar--legend,
+        .sg-frame-name--legend {
+          animation: none !important;
         }
       }
-
     `}</style>
   );
-}
+      }
