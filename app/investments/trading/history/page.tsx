@@ -6,6 +6,25 @@ import Link from "next/link";
 import { supabase } from "../../../../lib/supabase";
 import { useTheme } from "../../../theme-provider";
 
+type PositionInfo = {
+  id: string;
+  side: string;
+  leverage: number;
+  margin: number;
+  position_value: number;
+  quantity: number;
+  entry_price: number;
+  exit_price: number | null;
+  liquidation_price: number | null;
+  opening_fee: number;
+  closing_fee: number;
+  realized_pnl: number | null;
+  status: string;
+  opened_at: string;
+  closed_at: string | null;
+  total_fees: number;
+};
+
 type HistoryItem = {
   id: string;
   position_id: string | null;
@@ -13,6 +32,7 @@ type HistoryItem = {
   description: string | null;
   amount: number | null;
   created_at: string;
+  position: PositionInfo | null;
 };
 
 type FilterType = "all" | "opened" | "closed" | "liquidated";
@@ -21,6 +41,15 @@ function money(value: number) {
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
+  }).format(value);
+}
+
+function price(value: number | null) {
+  if (value === null) return "—";
+
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
@@ -48,6 +77,10 @@ export default function TradingHistoryPage() {
   const muted = isDark ? "#8FA2BB" : "#7185A3";
   const border = isDark ? "#26384F" : "#DCE7F5";
   const background = isDark ? "#0B1421" : "#EDF4FC";
+
+  const green = "#00C087";
+  const red = "#F05A67";
+  const yellow = "#F2C94C";
 
   async function loadHistory() {
     try {
@@ -133,9 +166,9 @@ export default function TradingHistoryPage() {
       case "opened":
         return "#2389FF";
       case "closed":
-        return "#00C087";
+        return green;
       case "liquidated":
-        return "#F05A67";
+        return red;
       default:
         return muted;
     }
@@ -168,6 +201,54 @@ export default function TradingHistoryPage() {
       count: counts.liquidated,
     },
   ];
+
+  function AmountRow({
+    label,
+    value,
+    color,
+    signed = false,
+  }: {
+    label: string;
+    value: number;
+    color: string;
+    signed?: boolean;
+  }) {
+    const displayed =
+      signed && value > 0
+        ? `+${money(value)}`
+        : signed && value < 0
+          ? `-${money(Math.abs(value))}`
+          : money(value);
+
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 10,
+          padding: "10px 0",
+          borderBottom: `1px solid ${border}`,
+        }}
+      >
+        <span style={{ color: muted, fontSize: 11 }}>
+          {label}
+        </span>
+
+        <strong
+          style={{
+            color,
+            fontSize: 15,
+            fontWeight: 900,
+            fontVariantNumeric: "tabular-nums",
+            textAlign: "right",
+          }}
+        >
+          {displayed} SC
+        </strong>
+      </div>
+    );
+  }
 
   return (
     <main
@@ -255,7 +336,7 @@ export default function TradingHistoryPage() {
               fontSize: 12,
             }}
           >
-            Registro de tus movimientos de trading.
+            Consulta tus operaciones, resultados y comisiones.
           </p>
         </header>
 
@@ -278,6 +359,7 @@ export default function TradingHistoryPage() {
             <div style={{ color: muted, fontSize: 11 }}>
               TOTAL DE MOVIMIENTOS
             </div>
+
             <div
               style={{
                 fontSize: 27,
@@ -300,11 +382,12 @@ export default function TradingHistoryPage() {
             <div style={{ color: muted, fontSize: 11 }}>
               POSICIONES CERRADAS
             </div>
+
             <div
               style={{
                 fontSize: 27,
                 fontWeight: 900,
-                color: "#00C087",
+                color: green,
                 marginTop: 7,
               }}
             >
@@ -336,10 +419,9 @@ export default function TradingHistoryPage() {
                     ? "1px solid #168AFF"
                     : `1px solid ${border}`,
                 background:
-                  filter === item.id
-                    ? "#1268DC"
-                    : panel,
-                color: filter === item.id ? "#FFFFFF" : muted,
+                  filter === item.id ? "#1268DC" : panel,
+                color:
+                  filter === item.id ? "#FFFFFF" : muted,
                 fontSize: 11,
                 fontWeight: 900,
                 whiteSpace: "nowrap",
@@ -390,6 +472,7 @@ export default function TradingHistoryPage() {
             }}
           >
             {error}
+
             <button
               type="button"
               onClick={loadHistory}
@@ -443,6 +526,26 @@ export default function TradingHistoryPage() {
           <div style={{ display: "grid", gap: 10 }}>
             {filteredHistory.map((item) => {
               const color = eventColor(item.event_type);
+              const position = item.position;
+              const isClosed =
+                item.event_type === "closed" ||
+                item.event_type === "liquidated";
+
+              const pnl = position?.realized_pnl;
+              const pnlColor =
+                pnl === null || pnl === undefined
+                  ? muted
+                  : pnl > 0
+                    ? green
+                    : pnl < 0
+                      ? red
+                      : muted;
+
+              const fees = position
+                ? isClosed
+                  ? position.total_fees
+                  : position.opening_fee
+                : null;
 
               return (
                 <article
@@ -470,126 +573,228 @@ export default function TradingHistoryPage() {
                         gap: 10,
                       }}
                     >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 9,
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: 10,
+                              display: "grid",
+                              placeItems: "center",
+                              background: `${color}20`,
+                              color,
+                              fontSize: 20,
+                              fontWeight: 900,
+                            }}
+                          >
+                            {eventIcon(item.event_type)}
+                          </div>
+
+                          <div>
+                            <strong
+                              style={{
+                                display: "block",
+                                fontSize: 12,
+                                color,
+                              }}
+                            >
+                              {eventLabel(item.event_type)}
+                            </strong>
+
+                            <span
+                              style={{
+                                display: "block",
+                                marginTop: 4,
+                                fontSize: 10,
+                                color: muted,
+                              }}
+                            >
+                              BTC/USDT · PERPETUO
+                            </span>
+                          </div>
+                        </div>
+
+                        <span
+                          style={{
+                            padding: "6px 8px",
+                            borderRadius: 7,
+                            background,
+                            color: muted,
+                            fontSize: 9,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {dateFormat(item.created_at)}
+                        </span>
+                    </div>
+
+                    {position && (
+                      <>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: 8,
+                            marginTop: 15,
+                          }}
+                        >
+                          <span
+                            style={{
+                              padding: "7px 10px",
+                              borderRadius: 7,
+                              background:
+                                position.side?.toUpperCase() === "LONG"
+                                  ? `${green}20`
+                                  : `${red}20`,
+                              color:
+                                position.side?.toUpperCase() === "LONG"
+                                  ? green
+                                  : red,
+                              fontSize: 11,
+                              fontWeight: 900,
+                            }}
+                          >
+                            {position.side?.toUpperCase() || "TRADING"}
+                          </span>
+
+                          <span
+                            style={{
+                              padding: "7px 10px",
+                              borderRadius: 7,
+                              background: background,
+                              color: textColor,
+                              fontSize: 11,
+                              fontWeight: 900,
+                            }}
+                          >
+                            {position.leverage}x
+                          </span>
+                        </div>
+
+                        <div
+                          style={{
+                            marginTop: 14,
+                            padding: 13,
+                            borderRadius: 10,
+                            background,
+                          }}
+                        >
+                          <div
+                            style={{
+                              color: muted,
+                              fontSize: 10,
+                              fontWeight: 900,
+                              marginBottom: 5,
+                            }}
+                          >
+                            INFORMACIÓN DE LA OPERACIÓN
+                          </div>
+
+                          <AmountRow
+                            label="Importe invertido"
+                            value={position.margin}
+                            color={textColor}
+                          />
+
+                          <AmountRow
+                            label="Valor de la posición"
+                            value={position.position_value}
+                            color={textColor}
+                          />
+
+                          <AmountRow
+                            label="Precio de entrada"
+                            value={position.entry_price}
+                            color={textColor}
+                          />
+
+                          {isClosed && position.exit_price !== null && (
+                            <AmountRow
+                              label="Precio de cierre"
+                              value={position.exit_price}
+                              color={textColor}
+                            />
+                          )}
+
+                          {isClosed && pnl !== null && (
+                            <AmountRow
+                              label="Ganancia / pérdida al cierre"
+                              value={pnl}
+                              color={pnlColor}
+                              signed
+                            />
+                          )}
+
+                          {fees !== null && (
+                            <AmountRow
+                              label={
+                                isClosed
+                                  ? "Comisiones descontadas (apertura + cierre)"
+                                  : "Comisión de apertura descontada"
+                              }
+                              value={fees}
+                              color={yellow}
+                            />
+                          )}
+
+                          {position.quantity > 0 && (
+                            <AmountRow
+                              label="Cantidad BTC"
+                              value={position.quantity}
+                              color={textColor}
+                            />
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {!position && (
                       <div
                         style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 9,
+                          marginTop: 16,
+                          padding: 13,
+                          borderRadius: 10,
+                          background,
                         }}
                       >
                         <div
                           style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: 10,
-                            display: "grid",
-                            placeItems: "center",
-                            background: `${color}20`,
-                            color,
-                            fontSize: 20,
-                            fontWeight: 900,
+                            color: muted,
+                            fontSize: 10,
+                            marginBottom: 7,
                           }}
                         >
-                          {eventIcon(item.event_type)}
+                          DETALLE DEL MOVIMIENTO
                         </div>
 
-                        <div>
-                          <strong
-                            style={{
-                              display: "block",
-                              fontSize: 12,
-                              color,
-                            }}
-                          >
-                            {eventLabel(item.event_type)}
-                          </strong>
-
-                          <span
-                            style={{
-                              display: "block",
-                              marginTop: 4,
-                              fontSize: 10,
-                              color: muted,
-                            }}
-                          >
-                            BTC/USDT · PERPETUO
-                          </span>
+                        <div
+                          style={{
+                            fontSize: 13,
+                            lineHeight: 1.6,
+                            color: textColor,
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {item.description ||
+                            "Movimiento de Trading"}
                         </div>
-                      </div>
 
-                      <span
-                        style={{
-                          padding: "6px 8px",
-                          borderRadius: 7,
-                          background: background,
-                          color: muted,
-                          fontSize: 9,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {dateFormat(item.created_at)}
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        marginTop: 16,
-                        padding: 13,
-                        borderRadius: 10,
-                        background: background,
-                      }}
-                    >
-                      <div
-                        style={{
-                          color: muted,
-                          fontSize: 10,
-                          marginBottom: 7,
-                        }}
-                      >
-                        DETALLE DEL MOVIMIENTO
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: 13,
-                          lineHeight: 1.6,
-                          color: textColor,
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {item.description ||
-                          "Movimiento de Trading"}
-                      </div>
-                    </div>
-
-                    {item.amount !== null && (
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: 10,
-                          marginTop: 15,
-                        }}
-                      >
-                        <span
+                        <p
                           style={{
                             color: muted,
                             fontSize: 11,
+                            marginBottom: 0,
                           }}
                         >
-                          Importe registrado
-                        </span>
-
-                        <strong
-                          style={{
-                            color,
-                            fontSize: 19,
-                            fontVariantNumeric: "tabular-nums",
-                          }}
-                        >
-                          {money(Number(item.amount))} SC
-                        </strong>
+                          No se encontraron los datos financieros
+                          asociados a esta operación.
+                        </p>
                       </div>
                     )}
 
