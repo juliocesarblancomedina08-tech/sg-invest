@@ -225,29 +225,30 @@ export default function FriendsPage() {
           ) : (
             <div style={{ display: "grid", gap: 10 }}>
               {myFriends.map(friend => (
-                <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 15, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16 }}>
+                <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16 }}>
                   
-                  {/* CORRECCIÓN: Envolver el avatar en un contenedor de tamaño fijo para que no se rompa */}
-                  <div style={{ width: 50, height: 50, flexShrink: 0 }}>
+                  {/* AVATAR MAS GRANDE PARA QUE EL MARCO NO SE CORTE */}
+                  <div style={{ width: 60, height: 60, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     <AvatarFrame level={friend.avatar_frame as any}>
-                      <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 16 }}>
+                      <div style={{ width: 46, height: 46, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 18 }}>
                         {friend.avatar_url ? <img src={friend.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : friend.username?.charAt(0).toUpperCase()}
                       </div>
                     </AvatarFrame>
                   </div>
 
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+                    {/* NOMBRE ESCALADO PARA QUE ENCAJE SIN ROMPERSE */}
+                    <div style={{ transform: "scale(0.85)", transformOrigin: "left center" }}>
                       <NameFrame level={friend.name_frame as any}>{friend.username}</NameFrame>
                     </div>
                     {friend.badge_info && (
-                      <span style={{ display: "block", fontSize: 10, color: "#D97706", fontWeight: 700, marginTop: 4 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: "#D97706", fontWeight: 700 }}>
                         {friend.badge_info.icon} {friend.badge_info.name}
                       </span>
                     )}
                   </div>
 
-                  <Link href={`/users/${friend.id}`} style={{ color: "#168aff", fontWeight: 900, fontSize: 12, textDecoration: "none" }}>Ver perfil →</Link>
+                  <Link href={`/users/${friend.id}`} style={{ color: "#168aff", fontWeight: 900, fontSize: 12, textDecoration: "none", flexShrink: 0 }}>Ver perfil →</Link>
                 </div>
               ))}
             </div>
