@@ -139,7 +139,6 @@ export default function WalletsPage() {
     await loadWallets(userId);
   };
 
-  // ICONOS SVG PREMIUM
   const WalletIcon = ({ type }: { type: WalletType }) => {
     if (type === "main") {
       return (
@@ -204,7 +203,6 @@ export default function WalletsPage() {
     }}>
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
         
-        {/* HEADER */}
         <header style={{ marginBottom: 30 }}>
           <Link href="/dashboard" style={{
             display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 20,
@@ -223,7 +221,6 @@ export default function WalletsPage() {
           </div>
         </header>
 
-        {/* TARJETAS DE BILLETERAS */}
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
           {(["main", "trading", "automatic"] as WalletType[]).map((type) => (
             <article key={type} style={{
@@ -237,7 +234,6 @@ export default function WalletsPage() {
               position: "relative",
               overflow: "hidden"
             }}>
-              {/* Brillo superior */}
               <div style={{ position: "absolute", top: -50, right: -50, width: 150, height: 150, background: "radial-gradient(circle, rgba(22,138,255,0.15), transparent 70%)", borderRadius: "50%", pointerEvents: "none" }} />
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative", zIndex: 1 }}>
@@ -251,12 +247,10 @@ export default function WalletsPage() {
               <strong style={{ display: "block", fontSize: "clamp(22px, 4vw, 28px)", fontWeight: 900, color: isDark ? "#FFFFFF" : "#092b68", overflowWrap: "anywhere", position: "relative", zIndex: 1 }}>
                 {formatSC(getBalance(type))} <span style={{ fontSize: 16, color: isDark ? "#8BB8FF" : "#168aff" }}>SC</span>
               </strong>
-              <span style={{ display: "block", marginTop: 10, color: isDark ? "#64748b" : "#94a3b8", fontSize: 11, position: "relative", zIndex: 1 }}>Saldo ficticio de demostración</span>
             </article>
           ))}
         </section>
 
-        {/* TARJETA DE TRANSFERENCIA */}
         <section style={{
           maxWidth: 600,
           margin: "30px auto 0",
@@ -342,7 +336,6 @@ export default function WalletsPage() {
             </div>
           </div>
 
-          {/* PREVISUALIZACIÓN */}
           <div style={{
             display: "flex", justifyContent: "space-between", alignItems: "center",
             padding: "16px 20px", marginTop: 20, marginBottom: 20,
@@ -355,7 +348,6 @@ export default function WalletsPage() {
             </strong>
           </div>
 
-          {/* MENSAJES */}
           {error && <div style={{ padding: 14, background: isDark ? "#331C1F" : "#FEF2F2", border: isDark ? "1px solid #4D262B" : "1px solid #FECACA", color: isDark ? "#FF8F9A" : "#DC2626", borderRadius: 14, fontSize: 13, fontWeight: 600, marginBottom: 15 }}>{error}</div>}
           {success && <div style={{ padding: 14, background: isDark ? "#142D22" : "#ECFDF5", border: isDark ? "1px solid #1D4A37" : "1px solid #A7F3D0", color: isDark ? "#35C997" : "#059669", borderRadius: 14, fontSize: 13, fontWeight: 600, marginBottom: 15 }}>{success}</div>}
 
@@ -373,10 +365,6 @@ export default function WalletsPage() {
           >
             {transferring ? "PROCESANDO..." : "CONFIRMAR TRANSFERENCIA"}
           </button>
-
-          <p style={{ marginTop: 20, color: isDark ? "#64748b" : "#94a3b8", fontSize: 11, lineHeight: 1.6, textAlign: "center" }}>
-            Las transferencias solo mueven créditos ficticios dentro de esta demostración. No representan dinero real.
-          </p>
         </section>
       </div>
     </main>
