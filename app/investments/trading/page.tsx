@@ -870,6 +870,98 @@ export default function TradingPage() {
     totalRequired <= balance &&
     price > 0;
 
+  const leverageSelector = (
+    <label
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 5,
+        flex: "0 0 auto",
+        padding: "0 9px",
+        borderRadius: 9,
+        background: "#26364A",
+        border: "1px solid #40516A",
+        color: "#FFFFFF",
+        fontSize: 11,
+        fontWeight: 800,
+      }}
+    >
+      <span>APAL.</span>
+      <select
+        value={leverage}
+        onChange={(event) => {
+          setLeverage(Number(event.target.value));
+          setMargin("0");
+        }}
+        disabled={opening}
+        aria-label="Seleccionar apalancamiento"
+        style={{
+          width: 58,
+          padding: "9px 2px",
+          border: "none",
+          outline: "none",
+          background: "transparent",
+          color: "#FFFFFF",
+          fontWeight: 900,
+          fontSize: 13,
+        }}
+      >
+        {LEVERAGES.map((item) => (
+          <option
+            key={item}
+            value={item}
+            style={{
+              background: "#1B283A",
+              color: "#FFFFFF",
+            }}
+          >
+            {item}x
+          </option>
+        ))}
+      </select>
+      <span>⌄</span>
+    </label>
+  );
+
+  const timeframeSelector = (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "5px 8px 12px",
+        overflowX: "auto",
+        background: "#0B111A",
+      }}
+    >
+      {TIMEFRAMES.map((item) => (
+        <button
+          key={item.value}
+          type="button"
+          onClick={() => setTimeframe(item.value)}
+          style={{
+            flex: "0 0 auto",
+            minWidth: 43,
+            padding: "9px 10px",
+            borderRadius: 9,
+            border: "none",
+            background:
+              timeframe === item.value
+                ? "#1268DC"
+                : "#1B283A",
+            color: "#FFFFFF",
+            fontWeight: 800,
+            fontSize: 11,
+          }}
+        >
+          {item.label}
+        </button>
+      ))}
+
+      {leverageSelector}
+    </div>
+  );
+
   return (
     <main
       style={{
@@ -943,38 +1035,7 @@ export default function TradingPage() {
             </div>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              gap: 7,
-              padding: "5px 10px 12px",
-              overflowX: "auto",
-              background: "#0B111A",
-            }}
-          >
-            {TIMEFRAMES.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => setTimeframe(item.value)}
-                style={{
-                  flex: "0 0 auto",
-                  minWidth: 48,
-                  padding: "8px 12px",
-                  borderRadius: 9,
-                  border: "none",
-                  background:
-                    timeframe === item.value
-                      ? "#1268DC"
-                      : "#1B283A",
-                  color: "#FFFFFF",
-                  fontWeight: 800,
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          {timeframeSelector}
 
           {chart}
         </section>
@@ -1017,36 +1078,7 @@ export default function TradingPage() {
               </button>
             </div>
 
-            <div
-              style={{
-                display: "flex",
-                gap: 7,
-                padding: "8px",
-                overflowX: "auto",
-              }}
-            >
-              {TIMEFRAMES.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setTimeframe(item.value)}
-                  style={{
-                    flex: "0 0 auto",
-                    padding: "9px 14px",
-                    borderRadius: 9,
-                    border: "none",
-                    background:
-                      timeframe === item.value
-                        ? "#1268DC"
-                        : "#1B283A",
-                    color: "#FFFFFF",
-                    fontWeight: 800,
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            {timeframeSelector}
 
             {chart}
           </div>
@@ -1084,69 +1116,34 @@ export default function TradingPage() {
           }}
         >
           <h2 style={{ margin: "0 0 17px", fontSize: 21 }}>
-            Configuración de operación
+            Abrir operación
           </h2>
 
-          <label
-            style={{
-              display: "block",
-              fontSize: 13,
-              fontWeight: 800,
-            }}
-          >
-            Apalancamiento
-          </label>
-
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4,1fr)",
-              gap: 8,
-              marginTop: 10,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              marginBottom: 12,
             }}
           >
-            {LEVERAGES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setLeverage(item)}
-                disabled={opening}
-                style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  border:
-                    leverage === item
-                      ? "2px solid #168AFF"
-                      : `1px solid ${border}`,
-                  background:
-                    leverage === item
-                      ? "#1268DC"
-                      : isDark
-                        ? "#26364A"
-                        : "#EDF4FC",
-                  color: leverage === item ? "#fff" : textColor,
-                  fontWeight: 900,
-                }}
-              >
-                {item}x
-              </button>
-            ))}
+            <span style={{ fontSize: 13, fontWeight: 800 }}>
+              Margen de la operación
+            </span>
+
+            <strong
+              style={{
+                color: "#168AFF",
+                fontSize: 14,
+              }}
+            >
+              Apalancamiento {leverage}x
+            </strong>
           </div>
 
-          <label
-            style={{
-              display: "block",
-              marginTop: 22,
-              fontSize: 14,
-              fontWeight: 800,
-            }}
-          >
-            Cantidad a invertir
-          </label>
-
           <div
             style={{
-              marginTop: 12,
               padding: 17,
               borderRadius: 15,
               background: isDark ? "#142135" : "#F0F6FF",
@@ -1157,22 +1154,23 @@ export default function TradingPage() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                gap: 8,
                 marginBottom: 18,
               }}
             >
-              <span style={{ color: muted, fontSize: 12 }}>
-                Margen seleccionado
-              </span>
+                <span style={{ color: muted, fontSize: 12 }}>
+                  Cantidad seleccionada
+                </span>
 
-              <strong
-                style={{
-                  fontSize: 23,
-                  color: "#168AFF",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {shortMoney(marginNumber || 0)} SC
-              </strong>
+                <strong
+                  style={{
+                    fontSize: 22,
+                    color: "#168AFF",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {shortMoney(marginNumber || 0)} SC
+                </strong>
             </div>
 
             <input
@@ -1192,7 +1190,7 @@ export default function TradingPage() {
                 width: "100%",
                 accentColor: "#168AFF",
                 cursor: "pointer",
-                height: 12,
+                height: 14,
               }}
             />
 
@@ -1301,8 +1299,9 @@ export default function TradingPage() {
               lineHeight: 1.6,
             }}
           >
-            Desliza la barra para seleccionar cuánto deseas invertir.
-            Después pulsa LONG o SHORT para abrir directamente.
+            Selecciona el margen con la barra y el apalancamiento
+            junto a las temporalidades del gráfico. Después pulsa
+            LONG o SHORT para abrir la operación.
           </div>
 
           <div
@@ -1564,6 +1563,28 @@ export default function TradingPage() {
               })}
             </div>
           )}
+
+          <Link
+            href="/investments/trading/history"
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              width: "100%",
+              boxSizing: "border-box",
+              marginTop: 18,
+              padding: 16,
+              borderRadius: 13,
+              background: "#1268DC",
+              color: "#FFFFFF",
+              textDecoration: "none",
+              fontWeight: 900,
+              fontSize: 14,
+              border: "1px solid #398BFA",
+            }}
+          >
+            HISTORIAL DE POSICIONES →
+          </Link>
         </section>
       </div>
     </main>
