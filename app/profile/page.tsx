@@ -33,7 +33,6 @@ export default function ProfilePage() {
   const [myBadges, setMyBadges] = useState<Badge[]>([]);
   const [equippedBadge, setEquippedBadge] = useState<string | null>(null);
 
-  // Estados para los marcos
   const [avatarFrame, setAvatarFrame] = useState<FrameLevel>("none");
   const [nameFrame, setNameFrame] = useState<FrameLevel>("none");
 
@@ -50,7 +49,6 @@ export default function ProfilePage() {
       setAvatarUrl(user.user_metadata?.avatar_url || "");
       setUserId(user.id);
 
-      // Leer perfil (ID público, insignia equipada y marcos)
       const { data: profile } = await supabase
         .from("sg_profiles")
         .select("public_id, equipped_badge_code, avatar_frame, name_frame")
@@ -64,22 +62,12 @@ export default function ProfilePage() {
         setNameFrame((profile.name_frame as FrameLevel) || "none");
       }
 
-      // Leer insignias que posee
-      const { data: userBadges } = await supabase
-        .from("sg_user_badges")
-        .select("badge_code")
-        .eq("user_id", user.id);
+      const { data: userBadges } = await supabase.from("sg_user_badges").select("badge_code").eq("user_id", user.id);
       
       if (userBadges && userBadges.length > 0) {
         const badgeCodes = userBadges.map(ub => ub.badge_code);
-        const { data: badgesInfo } = await supabase
-          .from("sg_badges")
-          .select("*")
-          .in("code", badgeCodes);
-        
-        if (badgesInfo) {
-          setMyBadges(badgesInfo as Badge[]);
-        }
+        const { data: badgesInfo } = await supabase.from("sg_badges").select("*").in("code", badgeCodes);
+        if (badgesInfo) setMyBadges(badgesInfo as Badge[]);
       }
 
       setReady(true);
@@ -136,9 +124,9 @@ export default function ProfilePage() {
           100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); transform: scale(1); }
         }
         @keyframes adminHologram {
-          0% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); transform: translateY(0px) scale(1); }
-          50% { background-position: 100% 50%; box-shadow: 0 0 25px rgba(0, 255, 255, 0.8); transform: translateY(-3px) scale(1.05); }
-          100% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); transform: translateY(0px) scale(1); }
+          0% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); }
+          50% { background-position: 100% 50%; box-shadow: 0 0 25px rgba(0, 255, 255, 0.8); }
+          100% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); }
         }
         .badge-item { transition: all 0.3s ease; }
         .badge-item:hover { transform: translateY(-5px) scale(1.05); box-shadow: 0 10px 20px rgba(22,138,255,0.2); border-color: #168aff !important; }
@@ -156,10 +144,12 @@ export default function ProfilePage() {
         </header>
 
         <div style={{ position: "relative", borderRadius: 27, padding: "40px 25px 35px", overflow: "hidden", color: "#ffffff", textAlign: "center", background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)", border: isDark ? "2px solid #34445B" : "2px solid rgba(105,205,255,0.7)", boxShadow: "0 17px 35px rgba(12,76,174,0.35)" }}>
+          
+          <div style={{ position: "absolute", width: 300, height: 300, borderRadius: "50%", right: -100, top: -100, background: "radial-gradient(circle, rgba(86,195,255,0.3), transparent 70%)", filter: "blur(10px)", zIndex: 0 }} />
+
           <div style={{ position: "relative", zIndex: 1 }}>
             
-            {/* AVATAR CON MARCO */}
-            <div style={{ display: "flex", justifyContent: "center", margin: "0 auto 18px" }}>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
               <AvatarFrame level={avatarFrame}>
                 <div style={{ width: 105, height: 105, background: "linear-gradient(135deg, #FFFFFF, #EAF3FF)", color: "#0751d8", display: "grid", placeItems: "center", fontSize: 42, fontWeight: 900 }}>
                   {avatarUrl ? <img src={avatarUrl} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : username.charAt(0).toUpperCase()}
@@ -167,7 +157,6 @@ export default function ProfilePage() {
               </AvatarFrame>
             </div>
             
-            {/* NOMBRE CON MARCO */}
             <div style={{ marginTop: 10, marginBottom: 10 }}>
               <NameFrame level={nameFrame}>{username}</NameFrame>
             </div>
@@ -179,24 +168,11 @@ export default function ProfilePage() {
 
             {equippedData && (
               equippedData.name === "Fundador" ? (
-                <div style={{ 
-                  display: "inline-flex", alignItems: "center", gap: 6, 
-                  background: "linear-gradient(90deg, #ff00cc, #3333ff, #00ffff, #ffcc00, #ff00cc)",
-                  backgroundSize: "300% 100%",
-                  padding: "6px 14px", borderRadius: 20, marginTop: 12, 
-                  border: "1px solid rgba(255,255,255,0.8)", fontSize: 13, fontWeight: 900, color: "#FFFFFF",
-                  animation: "adminHologram 3s infinite linear",
-                  textShadow: "0 0 5px rgba(0,0,0,0.8)"
-                }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "linear-gradient(90deg, #ff00cc, #3333ff, #00ffff, #ffcc00, #ff00cc)", backgroundSize: "300% 100%", padding: "6px 14px", borderRadius: 20, marginTop: 12, border: "1px solid rgba(255,255,255,0.8)", fontSize: 13, fontWeight: 900, color: "#FFFFFF", animation: "adminHologram 3s infinite linear", textShadow: "0 0 5px rgba(0,0,0,0.8)" }}>
                   <span>{equippedData.icon}</span> {equippedData.name}
                 </div>
               ) : (
-                <div style={{ 
-                  display: "inline-flex", alignItems: "center", gap: 6, 
-                  background: "rgba(255, 215, 0, 0.15)", padding: "6px 14px", borderRadius: 20, 
-                  marginTop: 12, border: "1px solid #FFD700", fontSize: 13, fontWeight: 900, color: "#FFD700",
-                  animation: "badgePulse 2s infinite"
-                }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255, 215, 0, 0.15)", padding: "6px 14px", borderRadius: 20, marginTop: 12, border: "1px solid #FFD700", fontSize: 13, fontWeight: 900, color: "#FFD700", animation: "badgePulse 2s infinite" }}>
                   <span>{equippedData.icon}</span> {equippedData.name}
                 </div>
               )
@@ -269,4 +245,4 @@ export default function ProfilePage() {
       </div>
     </main>
   );
-        }
+}
