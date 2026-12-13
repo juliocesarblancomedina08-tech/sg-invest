@@ -1,34 +1,72 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
-const INTERVALS: Record<string, number> = {
-  "1m": 60,
-  "5m": 300,
-  "15m": 900,
-  "1h": 3600,
-  "4h": 14400,
-  "1d": 86400,
+const INTERVALS = {
+  "1m": { binance: "1m", coinbase: 60 },
+  "5m": { binance: "5m", coinbase: 300 },
+  "15m": { binance: "15m", coinbase: 900 },
+  "30m": { binance: "30m", coinbase: 3600 },
+  "1h": { binance: "1h", coinbase: 3600 },
+  "4h": { binance: "4h", coinbase: 3600 },
+} as const;
+
+type Interval = keyof typeof INTERVALS;
+
+type Candle = {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
 };
+
+function aggregateFourHourCandles(candles: Candle[]): Candle[] {
+  const groups = new Map<number, Candle[]>();
+
+  for (const candle of candles) {
+    const fourHourTime =
+      Math.floor(candle.time / 14_400_000) * 14_400_000;
+
+    const group = groups.get(fourHourTime) ?? [];
+    group.push(candle);
+    groups.set(fourHourTime, group);
+  }
+
+  return Array.from(groups.entries())
+    .map(([time, group]) => {
+      const ordered = group.sort((a, b) => a.time - b.time);
+
+      return {
+        time,
+        open: ordered[0].open,
+        high: Math.max(...ordered.map((c) => c.high)),
+        low: Math.min(...ordered.map((c) => c.low)),
+        close: ordered[ordered.length - 1].close,
+        volume: ordered.reduce((sum, c) => sum + c.volume, 0),
+      };
+    })
+    .sort((a, b) => a.time - b.time);
+}
 
 export async function GET(request: NextRequest) {
   const requestedInterval =
     request.nextUrl.searchParams.get("interval") || "1m";
 
-  const interval = Object.prototype.hasOwnProperty.call(
-    INTERVALS,
-    requestedInterval
-  )
-    ? requestedInterval
-    : "1m";
+  if (!(requestedInterval in INTERVALS)) {
+    return NextResponse.json(
+      { success: false, error: "Intervalo no válido." },
+      { status: 400 }
+    );
+  }
 
-  const granularity = INTERVALS[interval];
+  const interval = requestedInterval as Interval;
+  const config = INTERVALS[interval];
 
   try {
     const response = await fetch(
-      `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=100`,
+      `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${config.binance}&limit=200`,
       {
         cache: "no-store",
         signal: AbortSignal.timeout(8000),
@@ -41,7 +79,7 @@ export async function GET(request: NextRequest) {
 
     const data = await response.json();
 
-    const candles = data.map((c: unknown[]) => ({
+    const candles: Candle[] = data.map((c: unknown[]) => ({
       time: Number(c[0]),
       open: Number(c[1]),
       high: Number(c[2]),
@@ -59,7 +97,7 @@ export async function GET(request: NextRequest) {
   } catch {
     try {
       const response = await fetch(
-        `https://api.exchange.coinbase.com/products/BTC-USDT/candles?granularity=${granularity}`,
+        `https://api.exchange.coinbase.com/products/BTC-USDT/candles?granularity=${config.coinbase}`,
         {
           cache: "no-store",
           signal: AbortSignal.timeout(8000),
@@ -72,17 +110,18 @@ export async function GET(request: NextRequest) {
 
       const data = await response.json();
 
-      const candles = data
-        .reverse()
-        .slice(-100)
-        .map((c: number[]) => ({
-          time: Number(c[0]) * 1000,
-          low: Number(c[1]),
-          high: Number(c[2]),
-          open: Number(c[3]),
-          close: Number(c[4]),
-          volume: Number(c[5]),
-        }));
+      let candles: Candle[] = data.reverse().map((c: number[]) => ({
+        time: c[0] * 1000,
+        low: c[1],
+        high: c[2],
+        open: c[3],
+        close: c[4],
+        volume: c[5],
+      }));
+
+      if (interval === "4h") {
+        candles = aggregateFourHourCandles(candles);
+      }
 
       return NextResponse.json({
         success: true,
