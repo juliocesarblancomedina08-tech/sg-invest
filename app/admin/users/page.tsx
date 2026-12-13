@@ -25,8 +25,9 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [errorMsg, setErrorMsg] = useState(""); // NUEVO ESTADO PARA ERRORES
   
-  // Estados para el modal de gestión
+  // Estados para el modal
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [userDetails, setUserDetails] = useState<any>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
@@ -38,15 +39,24 @@ export default function AdminUsersPage() {
   useEffect(() => {
     async function fetchUsers() {
       const { data: { user } } = await supabase.auth.getUser();
+      
       if (!user || !user.email || !ADMIN_EMAILS.includes(user.email.toLowerCase())) {
         router.replace("/dashboard");
         return;
       }
 
       const { data, error } = await supabase.rpc("admin_get_all_users");
-      if (!error && data) {
+      
+      if (error) {
+        console.error("Error cargando usuarios:", error);
+        setErrorMsg(`Error de Supabase: ${error.message} (Código: ${error.code})`);
+      } else if (data) {
         setUsers(data);
+        setErrorMsg("");
+      } else {
+        setErrorMsg("No se recibieron datos de Supabase.");
       }
+      
       setLoading(false);
     }
     fetchUsers();
@@ -59,7 +69,10 @@ export default function AdminUsersPage() {
     setActionAmount("");
 
     const { data, error } = await supabase.rpc("admin_get_user_details", { p_user_id: user.id });
-    if (!error && data) {
+    
+    if (error) {
+      alert(`Error al cargar detalles: ${error.message}`);
+    } else if (data) {
       setUserDetails(data);
     }
     setLoadingDetails(false);
@@ -80,10 +93,9 @@ export default function AdminUsersPage() {
 
     if (!error && data?.success) {
       alert(`Saldo modificado con éxito.`);
-      // Recargar los detalles para ver el cambio
       openUserDetails(selectedUser);
     } else {
-      alert("Error al modificar el saldo.");
+      alert(`Error al modificar el saldo: ${error?.message || "Desconocido"}`);
     }
     setProcessingAction(false);
   };
@@ -112,22 +124,33 @@ export default function AdminUsersPage() {
           <p style={{ color: isDark ? "#A9B8CC" : "#526d94", fontSize: 14, marginTop: 8 }}>Busca, administra saldos y revisa movimientos.</p>
         </header>
 
+        {/* MOSTRAR ERROR SI HAY ALGUNO */}
+        {errorMsg && (
+          <div style={{ padding: 15, background: "rgba(239, 68, 68, 0.1)", border: "1px solid #EF4444", borderRadius: 15, color: "#EF4444", fontWeight: 700, marginBottom: 20 }}>
+            {errorMsg}
+          </div>
+        )}
+
         <div style={{ marginBottom: 25 }}>
           <input 
             type="text" 
-            placeholder="Buscar por nombre, correo o ID público..." 
+            placeholder="Buscar por nombre, correo o ID..." 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{ width: "100%", padding: 16, borderRadius: 16, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#111B29" : "#F8FAFC", color: isDark ? "#fff" : "#102d5c", outline: "none", fontSize: 15, fontWeight: 600 }}
           />
         </div>
 
+        {filteredUsers.length === 0 && !errorMsg && (
+          <p style={{ textAlign: "center", color: isDark ? "#A9B8CC" : "#64748b", marginTop: 30 }}>No se encontraron usuarios o la lista está vacía.</p>
+        )}
+
         <div style={{ display: "grid", gap: 10 }}>
           {filteredUsers.map((u) => (
             <div 
               key={u.id} 
               onClick={() => openUserDetails(u)}
-              style={{ display: "flex", alignItems: "center", gap: 15, padding: 18, background: isDark ? "#192333" : "#ffffff", borderRadius: 20, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", cursor: "pointer", transition: "transform 0.2s" }}
+              style={{ display: "flex", alignItems: "center", gap: 15, padding: 18, background: isDark ? "#192333" : "#ffffff", borderRadius: 20, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", cursor: "pointer" }}
             >
               <div style={{ width: 50, height: 50, borderRadius: "50%", background: "linear-gradient(135deg, #3B82F6, #1D4ED8)", color: "#fff", display: "grid", placeItems: "center", fontSize: 20, fontWeight: 900, overflow: "hidden" }}>
                 {u.avatar_url ? <img src={u.avatar_url} alt="A" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : u.username?.charAt(0).toUpperCase()}
@@ -158,7 +181,6 @@ export default function AdminUsersPage() {
               <p style={{ textAlign: "center", padding: 40 }}>Cargando datos del usuario...</p>
             ) : userDetails && (
               <>
-                {/* BILLETERAS */}
                 <h3 style={{ fontSize: 14, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", marginBottom: 10 }}>SALDOS ACTUALES</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 25 }}>
                   {userDetails.wallets?.map((w: any) => (
@@ -169,7 +191,6 @@ export default function AdminUsersPage() {
                   ))}
                 </div>
 
-                {/* ACCIONES DE ADMIN */}
                 <h3 style={{ fontSize: 14, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", marginBottom: 10 }}>MODIFICAR SALDO</h3>
                 <div style={{ background: isDark ? "#111B29" : "#F8FAFC", padding: 20, borderRadius: 20, border: isDark ? "1px solid #39485E" : "1px solid #E2E8F0", marginBottom: 25 }}>
                   <div style={{ display: "grid", gap: 15 }}>
@@ -186,7 +207,7 @@ export default function AdminUsersPage() {
                       <input type="number" placeholder="Ej: 50 o -20" value={actionAmount} onChange={(e) => setActionAmount(e.target.value)} style={{ width: "100%", padding: 12, borderRadius: 10, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#192333" : "#fff", color: isDark ? "#fff" : "#102d5c", fontWeight: 700 }} />
                     </div>
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Motivo (se guarda en el historial)</label>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Motivo</label>
                       <input type="text" value={actionReason} onChange={(e) => setActionReason(e.target.value)} style={{ width: "100%", padding: 12, borderRadius: 10, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#192333" : "#fff", color: isDark ? "#fff" : "#102d5c", fontWeight: 700 }} />
                     </div>
                     <button onClick={handleModifyBalance} disabled={processingAction} style={{ width: "100%", padding: 15, borderRadius: 12, border: "none", background: "linear-gradient(135deg, #3B82F6, #1D4ED8)", color: "#fff", fontWeight: 900, fontSize: 15, cursor: processingAction ? "not-allowed" : "pointer" }}>
@@ -195,7 +216,6 @@ export default function AdminUsersPage() {
                   </div>
                 </div>
 
-                {/* HISTORIAL */}
                 <h3 style={{ fontSize: 14, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", marginBottom: 10 }}>ÚLTIMOS MOVIMIENTOS</h3>
                 <div style={{ display: "grid", gap: 8 }}>
                   {userDetails.transactions?.length === 0 ? (
@@ -222,4 +242,4 @@ export default function AdminUsersPage() {
 
     </main>
   );
-    }
+         }
