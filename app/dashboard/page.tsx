@@ -6,9 +6,6 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
 import SkeletonLoader from "../components/SkeletonLoader";
-import { AvatarFrame, NameFrame } from "../components/Frames";
-
-type FrameLevel = "basic" | "elite" | "diamond" | "legend" | "none";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -22,8 +19,6 @@ export default function DashboardPage() {
   const [walletError, setWalletError] = useState("");
   const [hasNotifications, setHasNotifications] = useState(false);
   const [equippedBadge, setEquippedBadge] = useState<{ name: string; icon: string } | null>(null);
-  const [avatarFrame, setAvatarFrame] = useState<FrameLevel>("none");
-  const [nameFrame, setNameFrame] = useState<FrameLevel>("none");
 
   const loadWallet = useCallback(async (userId: string) => {
     const { data, error } = await supabase
@@ -59,30 +54,23 @@ export default function DashboardPage() {
       setAvatarUrl(metadata.avatar_url || "");
       await loadWallet(user.id);
 
-      // LEER PERFIL COMPLETO (Insignia + Marcos)
       const { data: profile } = await supabase
         .from("sg_profiles")
-        .select("equipped_badge_code, avatar_frame, name_frame")
+        .select("equipped_badge_code")
         .eq("id", user.id)
         .single();
       
-      if (profile) {
-        setAvatarFrame((profile.avatar_frame as FrameLevel) || "none");
-        setNameFrame((profile.name_frame as FrameLevel) || "none");
-
-        if (profile.equipped_badge_code) {
-          const badgesData: Record<string, { name: string; icon: string }> = {
-            "novato": { name: "Novato", icon: "🌱" },
-            "pro_trader": { name: "Pro Trader", icon: "👑" },
-            "admin": { name: "Fundador", icon: "🌌" }
-          };
-          setEquippedBadge(badgesData[profile.equipped_badge_code] || null);
-        } else {
-          setEquippedBadge(null);
-        }
+      if (profile?.equipped_badge_code) {
+        const badgesData: Record<string, { name: string; icon: string }> = {
+          "novato": { name: "Novato", icon: "🌱" },
+          "pro_trader": { name: "Pro Trader", icon: "👑" },
+          "admin": { name: "Fundador", icon: "🌌" }
+        };
+        setEquippedBadge(badgesData[profile.equipped_badge_code] || null);
+      } else {
+        setEquippedBadge(null);
       }
 
-      // COMPROBAR NOTIFICACIONES
       const { count } = await supabase
         .from("sg_friend_requests")
         .select("*", { count: "exact", head: true })
@@ -174,24 +162,20 @@ export default function DashboardPage() {
       }}>
         <Link href="/profile" style={{ display: "flex", alignItems: "center", gap: 12, textDecoration: "none", minWidth: 0 }}>
           
-          {/* AVATAR CON MARCO */}
-          <AvatarFrame level={avatarFrame}>
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt="Foto de perfil" style={{ width: 54, height: 54, borderRadius: "50%", objectFit: "cover" }} />
-            ) : (
-              <div style={{ width: 54, height: 54, background: "linear-gradient(135deg, #168DFF, #123F9A)", color: "#FFFFFF", display: "grid", placeItems: "center", fontSize: 18, fontWeight: 900 }}>
-                {initials || "U"}
-              </div>
-            )}
-          </AvatarFrame>
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt="Foto de perfil" style={{ width: 54, height: 54, borderRadius: "50%", objectFit: "cover", border: isDark ? "3px solid #303D50" : "3px solid #FFFFFF" }} />
+          ) : (
+            <div style={{ width: 54, height: 54, flexShrink: 0, borderRadius: "50%", background: "linear-gradient(135deg, #168DFF, #123F9A)", color: "#FFFFFF", display: "grid", placeItems: "center", fontSize: 18, fontWeight: 900, border: isDark ? "3px solid #303D50" : "3px solid #FFFFFF" }}>
+              {initials || "U"}
+            </div>
+          )}
 
           <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
             <div style={{ color: isDark ? "#A9B8CC" : "#526D96", fontSize: 12 }}>Bienvenido</div>
 
-            {/* NOMBRE CON MARCO */}
-            <div>
-              <NameFrame level={nameFrame}>{username}</NameFrame>
+            <div style={{ color: isDark ? "#F1F5FB" : "#102B59", fontSize: 19, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 160 }}>
+              {username}
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -380,4 +364,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-    }
+  }
