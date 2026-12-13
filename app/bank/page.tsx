@@ -17,46 +17,23 @@ export default function BankPage() {
 
   useEffect(() => {
     async function checkSession() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        router.replace("/login");
-        return;
-      }
-
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { router.replace("/login"); return; }
       setReady(true);
     }
-
     checkSession();
   }, [router]);
 
   const numericAmount = Number(amount);
-  const validAmount =
-    amount.trim() !== "" &&
-    Number.isFinite(numericAmount) &&
-    numericAmount >= 1 &&
-    numericAmount <= 1000;
+  const validAmount = amount.trim() !== "" && Number.isFinite(numericAmount) && numericAmount >= 1 && numericAmount <= 1000;
 
   function handleConfirm() {
     setError("");
-
-    if (!validAmount) {
-      setError("Introduce una cantidad entre 1 y 1000 USDT.");
-      return;
-    }
-
-    router.push(
-      `/bank/details?amount=${encodeURIComponent(
-        numericAmount.toFixed(2)
-      )}`
-    );
+    if (!validAmount) { setError("Introduce una cantidad entre 1 y 1000 USDT."); return; }
+    router.push(`/bank/details?amount=${encodeURIComponent(numericAmount.toFixed(2))}`);
   }
 
-  if (!ready) {
-    return <SkeletonLoader />;
-  }
+  if (!ready) return <SkeletonLoader />;
 
   return (
     <main style={{
@@ -71,7 +48,6 @@ export default function BankPage() {
     }}>
       <div style={{ maxWidth: 650, margin: "0 auto" }}>
         
-        {/* HEADER PREMIUM */}
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 30, paddingBottom: 20, borderBottom: isDark ? "1px solid #303D50" : "1px solid #E0EDFF" }}>
           <button
             onClick={() => router.push("/dashboard")}
@@ -91,14 +67,12 @@ export default function BankPage() {
           </div>
         </header>
 
-        {/* TÍTULOS */}
         <div style={{ marginBottom: 25 }}>
           <p style={{ color: isDark ? "#8BB8FF" : "#168aff", fontSize: 11, fontWeight: 800, letterSpacing: 2, margin: "0 0 10px 0" }}>CENTRO DE OPERACIONES</p>
           <h1 style={{ fontSize: 34, fontWeight: 900, margin: 0, letterSpacing: -1 }}>Agregar crédito</h1>
           <p style={{ color: isDark ? "#A9B8CC" : "#526d94", fontSize: 14, marginTop: 8 }}>Selecciona el método y consulta el resumen de esta demostración.</p>
         </div>
 
-        {/* TARJETA PRINCIPAL */}
         <div style={{
           background: isDark ? "rgba(25,35,51,0.6)" : "rgba(255,255,255,0.7)",
           backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
@@ -107,7 +81,6 @@ export default function BankPage() {
           boxShadow: isDark ? "0 20px 40px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)" : "0 20px 40px rgba(30,85,160,0.08), inset 0 1px 0 rgba(255,255,255,1)"
         }}>
 
-          {/* PASO 01 */}
           <div style={{ display: "flex", gap: 15, marginBottom: 20 }}>
             <div style={{ width: 42, height: 42, borderRadius: 12, background: "linear-gradient(135deg, #168aff, #0751d8)", display: "grid", placeItems: "center", color: "#fff", fontWeight: 900, fontSize: 15, boxShadow: "0 5px 15px rgba(22,138,255,0.3)", flexShrink: 0 }}>01</div>
             <div>
@@ -135,7 +108,6 @@ export default function BankPage() {
 
           <hr style={{ border: "none", height: 1, background: isDark ? "#303D50" : "#E2E8F0", margin: "30px 0" }} />
 
-          {/* PASO 02 */}
           <div style={{ display: "flex", gap: 15, marginBottom: 20 }}>
             <div style={{ width: 42, height: 42, borderRadius: 12, background: isDark ? "#202D40" : "#EAF3FF", display: "grid", placeItems: "center", color: isDark ? "#8BB8FF" : "#0751d8", fontWeight: 900, fontSize: 15, flexShrink: 0 }}>02</div>
             <div>
@@ -180,13 +152,10 @@ export default function BankPage() {
                 <span style={{ fontSize: 12, color: isDark ? "#A9B8CC" : "#64748b" }}>Cantidad indicada</span>
                 <strong style={{ fontSize: 13, color: isDark ? "#E8EEF8" : "#102d5c" }}>{numericAmount.toFixed(2)} USDT</strong>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 0 }}>
                 <span style={{ fontSize: 12, color: isDark ? "#A9B8CC" : "#64748b" }}>Equivalencia de ejemplo</span>
                 <strong style={{ fontSize: 15, color: "#168aff" }}>{numericAmount.toFixed(2)} SC</strong>
               </div>
-              <p style={{ margin: 0, fontSize: 10, color: isDark ? "#8291A8" : "#64748b", lineHeight: 1.5, borderTop: isDark ? "1px solid #2A4B6B" : "1px solid #D0E5FF", paddingTop: 12 }}>
-                La equivalencia 1:1 es únicamente ilustrativa. No representa un tipo de cambio ni acredita saldo.
-              </p>
             </div>
           )}
 
@@ -206,15 +175,10 @@ export default function BankPage() {
           >
             CONTINUAR <span style={{ fontSize: 20 }}>→</span>
           </button>
-
-          <div style={{ display: "flex", gap: 10, marginTop: 25, padding: "15px", background: isDark ? "rgba(20,30,45,0.5)" : "#F8FAFC", borderRadius: 14, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isDark ? "#8BB8FF" : "#168aff"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-            <p style={{ margin: 0, color: isDark ? "#A9B8CC" : "#64748b", fontSize: 11, lineHeight: 1.5 }}>Esta pantalla es una demostración. No se realizan pagos ni se modifica el saldo de tu cuenta.</p>
-          </div>
         </div>
 
         <p style={{ textAlign: "center", color: isDark ? "#8291A8" : "#94a3b8", fontSize: 10, marginTop: 30, letterSpacing: 2 }}>SG INVEST · SILVER COIN (SC)</p>
       </div>
     </main>
   );
-}
+                      }
