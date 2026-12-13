@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -32,6 +33,11 @@ type Candle = {
   low: number;
   close: number;
   volume: number;
+};
+
+type OrientationWithLock = ScreenOrientation & {
+  lock?: (orientation: "landscape") => Promise<void>;
+  unlock?: () => void;
 };
 
 const LEVERAGES = [1, 2, 5, 10, 20, 50, 100];
@@ -161,9 +167,7 @@ function TradingChart({
         const volumeSeries = chart.addSeries(
           library.HistogramSeries,
           {
-            priceFormat: {
-              type: "volume",
-            },
+            priceFormat: { type: "volume" },
             priceScaleId: "",
             lastValueVisible: false,
             priceLineVisible: false,
@@ -487,7 +491,6 @@ export default function TradingPage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [showEMA, setShowEMA] = useState(false);
 
-  const [side, setSide] = useState<"long" | "short">("long");
   const [leverage, setLeverage] = useState(10);
   const [margin, setMargin] = useState("0");
 
@@ -652,10 +655,13 @@ export default function TradingPage() {
   const estimatedLiquidation = useMemo(() => {
     if (!price) return 0;
 
-    return side === "long"
-      ? price * (1 - 0.995 / leverage)
-      : price * (1 + 0.995 / leverage);
-  }, [price, side, leverage]);
+    return price * (1 - 0.995 / leverage);
+  }, [price, leverage]);
+
+  function estimatedShortLiquidation() {
+    if (!price) return 0;
+    return price * (1 + 0.995 / leverage);
+  }
 
   function unrealizedPnl(position: Position) {
     if (!price) return 0;
@@ -674,10 +680,11 @@ export default function TradingPage() {
 
     setError("");
     setMessage("");
-    setSide(tradeSide);
 
     if (!validMargin) {
-      setError("Mueve la barra para seleccionar un margen válido.");
+      setError(
+        "Desliza la barra para seleccionar una cantidad válida."
+      );
       return;
     }
 
@@ -738,14 +745,6 @@ export default function TradingPage() {
     setError("");
     setMessage("");
 
-    if (
-      !window.confirm(
-        "¿Cerrar esta posición al precio actual?"
-      )
-    ) {
-      return;
-    }
-
     setClosingId(positionId);
 
     try {
@@ -784,6 +783,9 @@ export default function TradingPage() {
   }
 
   const toggleFullscreen = useCallback(async () => {
+    const orientation =
+      screen.orientation as OrientationWithLock;
+
     if (!fullscreen) {
       setFullscreen(true);
 
@@ -792,7 +794,9 @@ export default function TradingPage() {
           await document.documentElement.requestFullscreen();
         }
 
-        await screen.orientation.lock("landscape");
+        if (typeof orientation.lock === "function") {
+          await orientation.lock("landscape");
+        }
       } catch {
         // El navegador puede no permitir pantalla completa
         // u orientación horizontal.
@@ -801,7 +805,7 @@ export default function TradingPage() {
       setFullscreen(false);
 
       try {
-        screen.orientation.unlock();
+        orientation.unlock?.();
       } catch {
         // Orientación no compatible.
       }
@@ -827,9 +831,13 @@ export default function TradingPage() {
         setFullscreen(false);
 
         try {
-          screen.orientation.unlock();
+          (screen.orientation as OrientationWithLock).unlock?.();
         } catch {
           // Sin bloqueo de orientación.
+        }
+
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
         }
       }
     }
@@ -1046,51 +1054,6 @@ export default function TradingPage() {
 
         <section
           style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 10,
-            marginBottom: 15,
-          }}
-        >
-          <button
-            type="button"
-            disabled={!canOpen}
-            onClick={() => openPosition("long")}
-            style={{
-              padding: 17,
-              borderRadius: 13,
-              border: "2px solid #00D68F",
-              background: "#087B53",
-              color: "#FFFFFF",
-              fontSize: 17,
-              fontWeight: 900,
-              opacity: canOpen ? 1 : 0.5,
-            }}
-          >
-            {opening ? "ABRIENDO..." : "LONG ↑"}
-          </button>
-
-          <button
-            type="button"
-            disabled={!canOpen}
-            onClick={() => openPosition("short")}
-            style={{
-              padding: 17,
-              borderRadius: 13,
-              border: "2px solid #FF7474",
-              background: "#B83242",
-              color: "#FFFFFF",
-              fontSize: 17,
-              fontWeight: 900,
-              opacity: canOpen ? 1 : 0.5,
-            }}
-          >
-            {opening ? "ABRIENDO..." : "SHORT ↓"}
-          </button>
-        </section>
-
-        <section
-          style={{
             padding: 19,
             borderRadius: 20,
             background: panel,
@@ -1229,7 +1192,7 @@ export default function TradingPage() {
                 width: "100%",
                 accentColor: "#168AFF",
                 cursor: "pointer",
-                height: 9,
+                height: 12,
               }}
             />
 
@@ -1306,10 +1269,25 @@ export default function TradingPage() {
                 gap: 8,
               }}
             >
-              <span>Liquidación estimada</span>
+              <span>Liquidación estimada LONG</span>
               <strong>
                 {estimatedLiquidation
                   ? `$${money(estimatedLiquidation)}`
+                  : "—"}
+              </strong>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+            >
+              <span>Liquidación estimada SHORT</span>
+              <strong>
+                {price
+                  ? `$${money(estimatedShortLiquidation())}`
                   : "—"}
               </strong>
             </div>
@@ -1323,8 +1301,53 @@ export default function TradingPage() {
               lineHeight: 1.6,
             }}
           >
-            Selecciona el margen con la barra y pulsa LONG o SHORT
-            para abrir la operación. La comisión se calcula aparte.
+            Desliza la barra para seleccionar cuánto deseas invertir.
+            Después pulsa LONG o SHORT para abrir directamente.
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 10,
+              marginTop: 20,
+            }}
+          >
+            <button
+              type="button"
+              disabled={!canOpen}
+              onClick={() => openPosition("long")}
+              style={{
+                padding: 17,
+                borderRadius: 13,
+                border: "2px solid #00D68F",
+                background: "#087B53",
+                color: "#FFFFFF",
+                fontSize: 17,
+                fontWeight: 900,
+                opacity: canOpen ? 1 : 0.5,
+              }}
+            >
+              {opening ? "ABRIENDO..." : "LONG ↑"}
+            </button>
+
+            <button
+              type="button"
+              disabled={!canOpen}
+              onClick={() => openPosition("short")}
+              style={{
+                padding: 17,
+                borderRadius: 13,
+                border: "2px solid #FF7474",
+                background: "#B83242",
+                color: "#FFFFFF",
+                fontSize: 17,
+                fontWeight: 900,
+                opacity: canOpen ? 1 : 0.5,
+              }}
+            >
+              {opening ? "ABRIENDO..." : "SHORT ↓"}
+            </button>
           </div>
         </section>
 
