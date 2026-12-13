@@ -18,7 +18,7 @@ type FriendResult = {
   name_frame: string | null;
 };
 
-// CORRECCIÓN: Definimos FriendProfile de forma independiente para que no exija campos que no usamos
+// CORRECCIÓN CLAVE: FriendProfile es independiente y NO exige public_id
 type FriendProfile = {
   id: string;
   username: string;
