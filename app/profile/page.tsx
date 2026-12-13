@@ -7,6 +7,8 @@ import { supabase } from "../../lib/supabase";
 import { useTheme } from "../theme-provider";
 import SkeletonLoader from "../components/SkeletonLoader";
 
+const ADMIN_EMAILS = ["haksdelfree156@gmail.com", "juliocesarblancomedina08@gmail.com"];
+
 type Badge = {
   code: string;
   name: string;
@@ -26,6 +28,7 @@ export default function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   
   const [myBadges, setMyBadges] = useState<Badge[]>([]);
   const [equippedBadge, setEquippedBadge] = useState<string | null>(null);
@@ -38,6 +41,10 @@ export default function ProfilePage() {
       if (!active) return;
       if (error || !user) { router.replace("/login"); return; }
       
+      if (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())) {
+        setIsAdmin(true);
+      }
+
       setEmail(user.email || "");
       setUsername(user.user_metadata?.username || user.email?.split("@")[0] || "Usuario");
       setAvatarUrl(user.user_metadata?.avatar_url || "");
@@ -138,12 +145,10 @@ export default function ProfilePage() {
         <div style={{ position: "relative", borderRadius: 27, padding: "40px 25px 35px", overflow: "hidden", color: "#ffffff", textAlign: "center", background: "linear-gradient(125deg, #071D43 0%, #0D3980 42%, #087CF0 100%)", border: isDark ? "2px solid #34445B" : "2px solid rgba(105,205,255,0.7)", boxShadow: "0 17px 35px rgba(12,76,174,0.35)" }}>
           <div style={{ position: "relative", zIndex: 1 }}>
             
-            {/* AVATAR SIMPLE */}
             <div style={{ width: 105, height: 105, borderRadius: "50%", background: "linear-gradient(135deg, #FFFFFF, #EAF3FF)", color: "#0751d8", display: "grid", placeItems: "center", fontSize: 42, fontWeight: 900, margin: "0 auto 18px", border: "3px solid #FFFFFF", overflow: "hidden" }}>
               {avatarUrl ? <img src={avatarUrl} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : username.charAt(0).toUpperCase()}
             </div>
             
-            {/* NOMBRE SIMPLE */}
             <h2 style={{ fontSize: 26, fontWeight: 900, margin: 0 }}>{username}</h2>
             
             <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.15)", padding: "6px 14px", borderRadius: 20, marginTop: 8, border: "1px solid rgba(255,255,255,0.3)" }}>
@@ -167,9 +172,13 @@ export default function ProfilePage() {
               <Link href="/settings" style={{ display: "inline-block", padding: "10px 22px", borderRadius: 30, background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.5)", color: "#ffffff", fontSize: 13, fontWeight: 900, textDecoration: "none" }}>
                 EDITAR PERFIL
               </Link>
-              <Link href="/profile/customize" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 22px", borderRadius: 30, background: "linear-gradient(135deg, #F59E0B, #D97706)", color: "#ffffff", fontSize: 13, fontWeight: 900, textDecoration: "none", boxShadow: "0 4px 15px rgba(245,158,11,0.4)" }}>
-                🎨 INVENTARIO (PRÓXIMAMENTE)
-              </Link>
+
+              {/* BOTÓN EXCLUSIVO DE ADMIN */}
+              {isAdmin && (
+                <Link href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 22px", borderRadius: 30, background: "linear-gradient(135deg, #EF4444, #991B1B)", color: "#ffffff", fontSize: 13, fontWeight: 900, textDecoration: "none", boxShadow: "0 4px 15px rgba(239,68,68,0.4)" }}>
+                  ⚙️ PANEL ADMIN
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -230,4 +239,4 @@ export default function ProfilePage() {
       </div>
     </main>
   );
-                  }
+    }
