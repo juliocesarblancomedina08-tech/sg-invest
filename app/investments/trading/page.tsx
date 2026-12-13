@@ -635,10 +635,8 @@ export default function TradingPage() {
 
   const marginNumber = Number(margin);
 
-  const maxMargin =
-    balance > 0
-      ? balance / (1 + leverage * 0.003)
-      : 0;
+  // Ya no se cobra comisión al abrir.
+  const maxMargin = balance > 0 ? balance : 0;
 
   const validMargin =
     Number.isFinite(marginNumber) &&
@@ -649,8 +647,8 @@ export default function TradingPage() {
     ? marginNumber * leverage
     : 0;
 
-  const openingFee = positionValue * 0.003;
-  const totalRequired = marginNumber + openingFee;
+  const openingFee = 0;
+  const totalRequired = marginNumber;
 
   const estimatedLiquidation = useMemo(() => {
     if (!price) return 0;
@@ -689,7 +687,7 @@ export default function TradingPage() {
     }
 
     if (totalRequired > balance) {
-      setError("Saldo insuficiente para margen y comisión.");
+      setError("Saldo insuficiente para abrir la posición.");
       return;
     }
 
@@ -1158,19 +1156,19 @@ export default function TradingPage() {
                 marginBottom: 18,
               }}
             >
-                <span style={{ color: muted, fontSize: 12 }}>
-                  Cantidad seleccionada
-                </span>
+              <span style={{ color: muted, fontSize: 12 }}>
+                Cantidad seleccionada
+              </span>
 
-                <strong
-                  style={{
-                    fontSize: 22,
-                    color: "#168AFF",
-                    fontVariantNumeric: "tabular-nums",
-                  }}
-                >
-                  {shortMoney(marginNumber || 0)} SC
-                </strong>
+              <strong
+                style={{
+                  fontSize: 22,
+                  color: "#168AFF",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {shortMoney(marginNumber || 0)} SC
+              </strong>
             </div>
 
             <input
@@ -1246,7 +1244,7 @@ export default function TradingPage() {
                 justifyContent: "space-between",
               }}
             >
-              <span>Comisión apertura (0.30%)</span>
+              <span>Comisión apertura (0.00%)</span>
               <strong>{shortMoney(openingFee)} SC</strong>
             </div>
 
