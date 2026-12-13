@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTheme } from "../../theme-provider";
 import { useRouter } from "next/navigation";
-// CORREGIDO: Tres niveles porque 'lib' está en la raíz, no dentro de 'app'
+import { useTheme } from "../../theme-provider";
 import { supabase } from "../../../lib/supabase";
 import SkeletonLoader from "../../components/SkeletonLoader";
+import { AvatarFrame, NameFrame } from "../../components/Frames";
 
 export default function PublicProfilePage({ params }: { params: { id: string } }) {
   const { theme } = useTheme();
@@ -18,7 +18,6 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
 
   useEffect(() => {
     async function loadProfile() {
-      // 1. Cargar datos del usuario usando el ID de la URL
       const { data: profileData, error } = await supabase
         .from("sg_profiles")
         .select("*")
@@ -32,7 +31,6 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
 
       setProfile(profileData);
 
-      // 2. Si tiene insignia, cargar sus datos
       if (profileData.equipped_badge_code) {
         const { data: badgeData } = await supabase
           .from("sg_badges")
@@ -77,15 +75,26 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
         </button>
 
         <div style={{ textAlign: "center", marginBottom: 30 }}>
-          <div style={{ width: 110, height: 110, borderRadius: "50%", background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontSize: 45, fontWeight: 900, margin: "0 auto 15px", border: "4px solid #FFFFFF", boxShadow: "0 10px 25px rgba(16,91,220,0.3)", overflow: "hidden" }}>
-            {profile.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            ) : (
-              profile.username?.charAt(0).toUpperCase()
-            )}
+          
+          {/* AVATAR CON MARCO */}
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 15 }}>
+            <AvatarFrame level={profile.avatar_frame as any}>
+              <div style={{ width: 110, height: 110, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontSize: 45, fontWeight: 900 }}>
+                {profile.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profile.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                ) : (
+                  profile.username?.charAt(0).toUpperCase()
+                )}
+              </div>
+            </AvatarFrame>
           </div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 900 }}>{profile.username}</h1>
+
+          {/* NOMBRE CON MARCO */}
+          <div style={{ marginTop: 10, marginBottom: 5 }}>
+            <NameFrame level={profile.name_frame as any}>{profile.username}</NameFrame>
+          </div>
+          
           <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 13, marginTop: 5 }}>{profile.public_id}</p>
           
           {badge && (
@@ -95,7 +104,7 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
           )}
         </div>
 
-        {/* ESTADÍSTICAS (PLACEHOLDERS HASTA QUE SE CONECTE TRADING) */}
+        {/* ESTADÍSTICAS */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 15 }}>
           <div style={{ background: isDark ? "#192333" : "#ffffff", padding: 20, borderRadius: 22, border: isDark ? "1px solid #303D50" : "1px solid #E2E8F0", textAlign: "center" }}>
             <span style={{ display: "block", fontSize: 11, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", letterSpacing: 1 }}>VOLUMEN TRADING</span>
@@ -118,4 +127,4 @@ export default function PublicProfilePage({ params }: { params: { id: string } }
       </div>
     </main>
   );
-        }
+  }
