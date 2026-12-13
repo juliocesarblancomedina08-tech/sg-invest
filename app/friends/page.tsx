@@ -18,7 +18,14 @@ type FriendResult = {
   name_frame: string | null;
 };
 
-type FriendProfile = FriendResult & {
+// CORRECCIÓN: Definimos FriendProfile de forma independiente para que no exija campos que no usamos
+type FriendProfile = {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+  equipped_badge_code: string | null;
+  avatar_frame: string | null;
+  name_frame: string | null;
   badge_info?: { name: string; icon: string };
 };
 
@@ -61,11 +68,12 @@ export default function FriendsPage() {
     ];
 
     if (friendIds.length > 0) {
-      // Traer datos completos incluyendo marcos e insignias
-      const { data: profiles } = await supabase.from("sg_profiles").select("id, username, avatar_url, equipped_badge_code, avatar_frame, name_frame").in("id", friendIds);
+      const { data: profiles } = await supabase
+        .from("sg_profiles")
+        .select("id, username, avatar_url, equipped_badge_code, avatar_frame, name_frame")
+        .in("id", friendIds);
       
       if (profiles) {
-        // Obtener la info de las insignias
         const badgeCodes = profiles.map(p => p.equipped_badge_code).filter(Boolean);
         let badgesData: any[] = [];
         if (badgeCodes.length > 0) {
@@ -73,7 +81,7 @@ export default function FriendsPage() {
           if (badges) badgesData = badges;
         }
 
-        const formatted = profiles.map(p => ({
+        const formatted: FriendProfile[] = profiles.map(p => ({
           ...p,
           badge_info: badgesData.find(b => b.code === p.equipped_badge_code)
         }));
@@ -245,4 +253,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-        }
+}
