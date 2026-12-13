@@ -70,6 +70,7 @@ export default function DashboardPage() {
       setAvatarUrl(metadata.avatar_url || "");
       await loadWallet(user.id);
 
+      // 1. LEER LA INSIGNIA EQUIPADA DESDE SUPABASE
       const { data: profile } = await supabase
         .from("sg_profiles")
         .select("equipped_badge_code")
@@ -79,13 +80,15 @@ export default function DashboardPage() {
       if (profile?.equipped_badge_code) {
         const badgesData: Record<string, { name: string; icon: string }> = {
           "novato": { name: "Novato", icon: "🌱" },
-          "pro_trader": { name: "Pro Trader", icon: "👑" }
+          "pro_trader": { name: "Pro Trader", icon: "👑" },
+          "admin": { name: "Fundador", icon: "🌌" }
         };
         setEquippedBadge(badgesData[profile.equipped_badge_code] || null);
       } else {
         setEquippedBadge(null);
       }
 
+      // 2. COMPROBAR NOTIFICACIONES PENDIENTES
       const { count } = await supabase
         .from("sg_friend_requests")
         .select("*", { count: "exact", head: true })
@@ -178,6 +181,11 @@ export default function DashboardPage() {
           50% { box-shadow: 0 0 15px 5px rgba(255, 215, 0, 0.2); transform: scale(1.05); }
           100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); transform: scale(1); }
         }
+        @keyframes adminHologram {
+          0% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); transform: translateY(0px) scale(1); }
+          50% { background-position: 100% 50%; box-shadow: 0 0 25px rgba(0, 255, 255, 0.8); transform: translateY(-3px) scale(1.05); }
+          100% { background-position: 0% 50%; box-shadow: 0 0 10px rgba(255, 0, 200, 0.5); transform: translateY(0px) scale(1); }
+        }
       `}</style>
 
       <div style={{
@@ -217,18 +225,34 @@ export default function DashboardPage() {
               </div>
 
               {equippedBadge && (
-                <div style={{
-                  display: "inline-flex", alignItems: "center", gap: 4,
-                  background: isDark ? "rgba(255, 215, 0, 0.15)" : "rgba(255, 215, 0, 0.25)",
-                  border: "1px solid #FFD700",
-                  color: isDark ? "#FFD700" : "#B45309",
-                  padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5,
-                  animation: "badgePulse 2s infinite",
-                  textShadow: isDark ? "0 0 5px rgba(255,215,0,0.5)" : "none"
-                }}>
-                  <span style={{ fontSize: 11 }}>{equippedBadge.icon}</span>
-                  {equippedBadge.name.toUpperCase()}
-                </div>
+                equippedBadge.name === "Fundador" ? (
+                  <div style={{
+                    display: "inline-flex", alignItems: "center", gap: 4,
+                    background: "linear-gradient(90deg, #ff00cc, #3333ff, #00ffff, #ffcc00, #ff00cc)",
+                    backgroundSize: "300% 100%",
+                    border: "1px solid rgba(255,255,255,0.8)",
+                    color: "#FFFFFF",
+                    padding: "4px 10px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5,
+                    animation: "adminHologram 3s infinite linear",
+                    textShadow: "0 0 5px rgba(0,0,0,0.8)"
+                  }}>
+                    <span style={{ fontSize: 12 }}>{equippedBadge.icon}</span>
+                    {equippedBadge.name.toUpperCase()}
+                  </div>
+                ) : (
+                  <div style={{
+                    display: "inline-flex", alignItems: "center", gap: 4,
+                    background: isDark ? "rgba(255, 215, 0, 0.15)" : "rgba(255, 215, 0, 0.25)",
+                    border: "1px solid #FFD700",
+                    color: isDark ? "#FFD700" : "#B45309",
+                    padding: "4px 8px", borderRadius: 20, fontSize: 9, fontWeight: 900, letterSpacing: 0.5,
+                    animation: "badgePulse 2s infinite",
+                    textShadow: isDark ? "0 0 5px rgba(255,215,0,0.5)" : "none"
+                  }}>
+                    <span style={{ fontSize: 11 }}>{equippedBadge.icon}</span>
+                    {equippedBadge.name.toUpperCase()}
+                  </div>
+                )
               )}
             </div>
           </div>
@@ -405,4 +429,4 @@ export default function DashboardPage() {
       </nav>
     </main>
   );
-    }
+                       }
