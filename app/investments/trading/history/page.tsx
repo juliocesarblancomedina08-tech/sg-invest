@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabase";
 import { useTheme } from "../../../theme-provider";
@@ -38,23 +38,26 @@ type HistoryItem = {
 type FilterType = "all" | "opened" | "closed" | "liquidated";
 
 function money(value: number) {
+  const safeValue = Number(value);
+
+  if (!Number.isFinite(safeValue)) {
+    return "0.00";
+  }
+
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
-  }).format(value);
-}
-
-function price(value: number | null) {
-  if (value === null) return "—";
-
-  return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+  }).format(safeValue);
 }
 
 function dateFormat(value: string) {
-  return new Date(value).toLocaleString("es-ES", {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Fecha no disponible";
+  }
+
+  return date.toLocaleString("es-ES", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -82,7 +85,7 @@ export default function TradingHistoryPage() {
   const red = "#F05A67";
   const yellow = "#F2C94C";
 
-  async function loadHistory() {
+  const loadHistory = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -97,6 +100,7 @@ export default function TradingHistoryPage() {
       }
 
       const response = await fetch("/api/trading/history", {
+        method: "GET",
         headers: {
           Authorization: `Bearer ${data.session.access_token}`,
         },
@@ -111,7 +115,9 @@ export default function TradingHistoryPage() {
         );
       }
 
-      setHistory(result.history || []);
+      setHistory(
+        Array.isArray(result.history) ? result.history : []
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -121,32 +127,37 @@ export default function TradingHistoryPage() {
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    loadHistory();
   }, []);
 
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
+
   const filteredHistory = useMemo(() => {
-    if (filter === "all") return history;
+    if (filter === "all") {
+      return history;
+    }
 
     return history.filter(
       (item) => item.event_type === filter
     );
   }, [history, filter]);
 
-  const counts = useMemo(() => ({
-    all: history.length,
-    opened: history.filter(
-      (item) => item.event_type === "opened"
-    ).length,
-    closed: history.filter(
-      (item) => item.event_type === "closed"
-    ).length,
-    liquidated: history.filter(
-      (item) => item.event_type === "liquidated"
-    ).length,
-  }), [history]);
+  const counts = useMemo(
+    () => ({
+      all: history.length,
+      opened: history.filter(
+        (item) => item.event_type === "opened"
+      ).length,
+      closed: history.filter(
+        (item) => item.event_type === "closed"
+      ).length,
+      liquidated: history.filter(
+        (item) => item.event_type === "liquidated"
+      ).length,
+    }),
+    [history]
+  );
 
   function eventLabel(type: string) {
     switch (type) {
@@ -213,12 +224,17 @@ export default function TradingHistoryPage() {
     color: string;
     signed?: boolean;
   }) {
+    const safeValue = Number(value);
+    const validValue = Number.isFinite(safeValue)
+      ? safeValue
+      : 0;
+
     const displayed =
-      signed && value > 0
-        ? `+${money(value)}`
-        : signed && value < 0
-          ? `-${money(Math.abs(value))}`
-          : money(value);
+      signed && validValue > 0
+        ? `+${money(validValue)}`
+        : signed && validValue < 0
+          ? `-${money(Math.abs(validValue))}`
+          : money(validValue);
 
     return (
       <div
@@ -289,7 +305,7 @@ export default function TradingHistoryPage() {
 
           <button
             type="button"
-            onClick={loadHistory}
+            onClick={() => void loadHistory()}
             disabled={loading}
             style={{
               padding: "10px 14px",
@@ -299,6 +315,8 @@ export default function TradingHistoryPage() {
               border: `1px solid ${border}`,
               fontWeight: 800,
               fontSize: 12,
+              cursor: loading ? "not-allowed" : "pointer",
+              opacity: loading ? 0.6 : 1,
             }}
           >
             ↻ Actualizar
@@ -425,6 +443,7 @@ export default function TradingHistoryPage() {
                 fontSize: 11,
                 fontWeight: 900,
                 whiteSpace: "nowrap",
+                cursor: "pointer",
               }}
             >
               {item.label} ({item.count})
@@ -475,7 +494,7 @@ export default function TradingHistoryPage() {
 
             <button
               type="button"
-              onClick={loadHistory}
+              onClick={() => void loadHistory()}
               style={{
                 display: "block",
                 marginTop: 12,
@@ -485,6 +504,7 @@ export default function TradingHistoryPage() {
                 background: "#FFFFFF",
                 color: "#8D2632",
                 fontWeight: 900,
+                cursor: "pointer",
               }}
             >
               Reintentar
@@ -527,11 +547,13 @@ export default function TradingHistoryPage() {
             {filteredHistory.map((item) => {
               const color = eventColor(item.event_type);
               const position = item.position;
+
               const isClosed =
                 item.event_type === "closed" ||
                 item.event_type === "liquidated";
 
               const pnl = position?.realized_pnl;
+
               const pnlColor =
                 pnl === null || pnl === undefined
                   ? muted
@@ -573,65 +595,65 @@ export default function TradingHistoryPage() {
                         gap: 10,
                       }}
                     >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 9,
+                        }}
+                      >
                         <div
                           style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 9,
+                            width: 34,
+                            height: 34,
+                            borderRadius: 10,
+                            display: "grid",
+                            placeItems: "center",
+                            background: `${color}20`,
+                            color,
+                            fontSize: 20,
+                            fontWeight: 900,
                           }}
                         >
-                          <div
-                            style={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: 10,
-                              display: "grid",
-                              placeItems: "center",
-                              background: `${color}20`,
-                              color,
-                              fontSize: 20,
-                              fontWeight: 900,
-                            }}
-                          >
-                            {eventIcon(item.event_type)}
-                          </div>
-
-                          <div>
-                            <strong
-                              style={{
-                                display: "block",
-                                fontSize: 12,
-                                color,
-                              }}
-                            >
-                              {eventLabel(item.event_type)}
-                            </strong>
-
-                            <span
-                              style={{
-                                display: "block",
-                                marginTop: 4,
-                                fontSize: 10,
-                                color: muted,
-                              }}
-                            >
-                              BTC/USDT · PERPETUO
-                            </span>
-                          </div>
+                          {eventIcon(item.event_type)}
                         </div>
 
-                        <span
-                          style={{
-                            padding: "6px 8px",
-                            borderRadius: 7,
-                            background,
-                            color: muted,
-                            fontSize: 9,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {dateFormat(item.created_at)}
-                        </span>
+                        <div>
+                          <strong
+                            style={{
+                              display: "block",
+                              fontSize: 12,
+                              color,
+                            }}
+                          >
+                            {eventLabel(item.event_type)}
+                          </strong>
+
+                          <span
+                            style={{
+                              display: "block",
+                              marginTop: 4,
+                              fontSize: 10,
+                              color: muted,
+                            }}
+                          >
+                            BTC/USDT · PERPETUO
+                          </span>
+                        </div>
+                      </div>
+
+                      <span
+                        style={{
+                          padding: "6px 8px",
+                          borderRadius: 7,
+                          background,
+                          color: muted,
+                          fontSize: 9,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {dateFormat(item.created_at)}
+                      </span>
                     </div>
 
                     {position && (
@@ -667,7 +689,7 @@ export default function TradingHistoryPage() {
                             style={{
                               padding: "7px 10px",
                               borderRadius: 7,
-                              background: background,
+                              background,
                               color: textColor,
                               fontSize: 11,
                               fontWeight: 900,
@@ -714,34 +736,39 @@ export default function TradingHistoryPage() {
                             color={textColor}
                           />
 
-                          {isClosed && position.exit_price !== null && (
-                            <AmountRow
-                              label="Precio de cierre"
-                              value={position.exit_price}
-                              color={textColor}
-                            />
-                          )}
+                          {isClosed &&
+                            position.exit_price !== null &&
+                            position.exit_price !== undefined && (
+                              <AmountRow
+                                label="Precio de cierre"
+                                value={position.exit_price}
+                                color={textColor}
+                              />
+                            )}
 
-                          {isClosed && pnl !== null && (
-                            <AmountRow
-                              label="Ganancia / pérdida al cierre"
-                              value={pnl}
-                              color={pnlColor}
-                              signed
-                            />
-                          )}
+                          {isClosed &&
+                            pnl !== null &&
+                            pnl !== undefined && (
+                              <AmountRow
+                                label="Ganancia / pérdida al cierre"
+                                value={pnl}
+                                color={pnlColor}
+                                signed
+                              />
+                            )}
 
-                          {fees !== null && (
-                            <AmountRow
-                              label={
-                                isClosed
-                                  ? "Comisiones descontadas (apertura + cierre)"
-                                  : "Comisión de apertura descontada"
-                              }
-                              value={fees}
-                              color={yellow}
-                            />
-                          )}
+                          {fees !== null &&
+                            fees !== undefined && (
+                              <AmountRow
+                                label={
+                                  isClosed
+                                    ? "Comisiones descontadas (apertura + cierre)"
+                                    : "Comisión de apertura descontada"
+                                }
+                                value={fees}
+                                color={yellow}
+                              />
+                            )}
 
                           {position.quantity > 0 && (
                             <AmountRow
