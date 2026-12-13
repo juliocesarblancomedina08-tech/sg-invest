@@ -18,7 +18,6 @@ type FriendResult = {
   name_frame: string | null;
 };
 
-// CORRECCIÓN CLAVE: FriendProfile es independiente y NO exige public_id
 type FriendProfile = {
   id: string;
   username: string;
@@ -228,14 +227,19 @@ export default function FriendsPage() {
               {myFriends.map(friend => (
                 <div key={friend.id} style={{ display: "flex", alignItems: "center", gap: 15, padding: "12px 15px", background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC", borderRadius: 16 }}>
                   
-                  <AvatarFrame level={friend.avatar_frame as any}>
-                    <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 16 }}>
-                      {friend.avatar_url ? <img src={friend.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : friend.username?.charAt(0).toUpperCase()}
-                    </div>
-                  </AvatarFrame>
+                  {/* CORRECCIÓN: Envolver el avatar en un contenedor de tamaño fijo para que no se rompa */}
+                  <div style={{ width: 50, height: 50, flexShrink: 0 }}>
+                    <AvatarFrame level={friend.avatar_frame as any}>
+                      <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #168aff, #0751d8)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 16 }}>
+                        {friend.avatar_url ? <img src={friend.avatar_url} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : friend.username?.charAt(0).toUpperCase()}
+                      </div>
+                    </AvatarFrame>
+                  </div>
 
-                  <div style={{ flex: 1 }}>
-                    <NameFrame level={friend.name_frame as any}>{friend.username}</NameFrame>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <NameFrame level={friend.name_frame as any}>{friend.username}</NameFrame>
+                    </div>
                     {friend.badge_info && (
                       <span style={{ display: "block", fontSize: 10, color: "#D97706", fontWeight: 700, marginTop: 4 }}>
                         {friend.badge_info.icon} {friend.badge_info.name}
@@ -253,4 +257,4 @@ export default function FriendsPage() {
       </div>
     </main>
   );
-}
+    }
