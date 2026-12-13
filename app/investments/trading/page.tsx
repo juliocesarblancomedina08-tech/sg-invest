@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -789,9 +788,7 @@ export default function TradingPage() {
           <h1 style={{ fontSize: 29, margin: 0, fontWeight: 900 }}>
             BTCUSDT <span style={{ fontSize: 15 }}>PERPETUO</span>
           </h1>
-          <p style={{ color: muted, fontSize: 13, marginTop: 7 }}>
-            Futuros simulados · Margen aislado
-          </p>
+          {/* SE ELIMINÓ EL TEXTO "Futuros simulados · Margen aislado" */}
         </header>
 
         <section
@@ -1319,23 +1316,8 @@ export default function TradingPage() {
             </div>
           )}
         </section>
-
-        <div
-          style={{
-            marginTop: 25,
-            padding: 15,
-            borderRadius: 14,
-            background: isDark ? "#26364A" : "#E2EEFF",
-            color: muted,
-            fontSize: 12,
-            lineHeight: 1.6,
-            textAlign: "center",
-          }}
-        >
-          SG INVEST · Trading simulado BTC/USDT.
-          No se envían órdenes a exchanges ni se realizan operaciones reales.
-        </div>
+        {/* SE ELIMINÓ EL CARTEL DE "SG INVEST · Trading simulado..." */}
       </div>
     </main>
   );
-}
+    }
