@@ -1,10 +1,10 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
+import { useTheme } from "../../theme-provider";
 
 type AccountingStats = {
   currency: string;
@@ -31,6 +31,103 @@ function formatUSDT(value: number | null | undefined) {
   );
 }
 
+function StatIcon({ name, color }: { name: string; color: string }) {
+  const common = {
+    width: 20,
+    height: 20,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: color,
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+
+  switch (name) {
+    case "deposit":
+      return (
+        <svg {...common}>
+          <path d="M12 3v12" />
+          <path d="m7 10 5 5 5-5" />
+          <path d="M5 21h14" />
+        </svg>
+      );
+    case "withdraw":
+      return (
+        <svg {...common}>
+          <path d="M12 21V9" />
+          <path d="m7 14 5-5 5 5" />
+          <path d="M5 3h14" />
+        </svg>
+      );
+    case "spent":
+      return (
+        <svg {...common}>
+          <path d="M3 7l6 6 4-4 8 8" />
+          <path d="M21 11v6h-6" />
+        </svg>
+      );
+    case "fees":
+      return (
+        <svg {...common}>
+          <line x1="19" y1="5" x2="5" y2="19" />
+          <circle cx="6.5" cy="6.5" r="2.5" />
+          <circle cx="17.5" cy="17.5" r="2.5" />
+        </svg>
+      );
+    case "loss":
+      return (
+        <svg {...common}>
+          <path d="M7 7l10 10" />
+          <path d="M17 9v8H9" />
+        </svg>
+      );
+    case "gain":
+      return (
+        <svg {...common}>
+          <path d="M7 17 17 7" />
+          <path d="M9 7h8v8" />
+        </svg>
+      );
+    case "auto":
+      return (
+        <svg {...common}>
+          <rect x="7" y="7" width="10" height="10" rx="2" />
+          <rect x="10" y="10" width="4" height="4" />
+          <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+        </svg>
+      );
+    case "frozen":
+      return (
+        <svg {...common}>
+          <path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5 4.2 17.5" />
+          <path d="M12 6l2-2M12 6l-2-2M12 18l2 2M12 18l-2 2" />
+        </svg>
+      );
+    case "net":
+      return (
+        <svg {...common}>
+          <path d="M12 2v20" />
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      );
+    case "info":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="10" />
+        </svg>
+      );
+  }
+}
+
 function StatCard({
   title,
   value,
@@ -46,30 +143,102 @@ function StatCard({
   color: string;
   accent: string;
 }) {
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#1b2230] to-[#111722] p-4 shadow-lg transition duration-300 hover:-translate-y-1 hover:border-[#d6a443]/40 sm:p-5">
+    <div
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        borderRadius: 22,
+        border: isDark ? "1px solid #34445B" : "1px solid rgba(190,215,250,0.75)",
+        background: isDark
+          ? "linear-gradient(145deg, #202D40, #172233)"
+          : "linear-gradient(145deg, #FFFFFF, #F8FBFF)",
+        padding: 20,
+        boxShadow: isDark
+          ? "0 12px 25px rgba(0,0,0,0.22)"
+          : "0 12px 25px rgba(30,85,160,0.10), inset 0 1px 0 #FFFFFF",
+      }}
+    >
       <div
-        className={`absolute left-0 top-0 h-full w-1 ${accent}`}
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 4,
+          background: accent,
+        }}
       />
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 sm:text-sm">
-            {title}
-          </p>
-        </div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 10,
+        }}
+      >
+        <p
+          style={{
+            margin: 0,
+            fontSize: 11,
+            fontWeight: 900,
+            letterSpacing: 1,
+            textTransform: "uppercase",
+            color: isDark ? "#A9B8CC" : "#64748b",
+            maxWidth: "70%",
+          }}
+        >
+          {title}
+        </p>
 
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-xl">
-          {icon}
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            flexShrink: 0,
+            borderRadius: 12,
+            display: "grid",
+            placeItems: "center",
+            background: isDark ? "rgba(255,255,255,0.05)" : "#F0F6FF",
+            border: isDark ? "1px solid #39485E" : "1px solid #DCEBFF",
+          }}
+        >
+          <StatIcon name={icon} color={accent} />
         </div>
       </div>
 
-      <p className={`mt-5 break-words text-xl font-extrabold tracking-tight sm:text-2xl ${color}`}>
+      <p
+        style={{
+          margin: "16px 0 0",
+          fontSize: "clamp(20px, 3vw, 26px)",
+          fontWeight: 900,
+          letterSpacing: -0.5,
+          color,
+          overflowWrap: "anywhere",
+        }}
+      >
         {value}
       </p>
 
-      <div className="mt-4 border-t border-white/[0.07] pt-3">
-        <p className="text-xs leading-relaxed text-gray-500">
+      <div
+        style={{
+          marginTop: 14,
+          paddingTop: 12,
+          borderTop: isDark ? "1px solid #303D50" : "1px solid #E2E8F0",
+        }}
+      >
+        <p
+          style={{
+            margin: 0,
+            fontSize: 11,
+            lineHeight: 1.5,
+            color: isDark ? "#8291A8" : "#64748b",
+          }}
+        >
           {description}
         </p>
       </div>
@@ -79,6 +248,8 @@ function StatCard({
 
 export default function AccountingPage() {
   const router = useRouter();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
 
   const [stats, setStats] = useState<AccountingStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -137,39 +308,111 @@ export default function AccountingPage() {
   }, [loadAccounting]);
 
   const netTrading = stats
-    ? stats.trading_gains -
-      stats.trading_losses -
-      stats.trading_fees
+    ? stats.trading_gains - stats.trading_losses - stats.trading_fees
     : 0;
 
+  const cGreen = isDark ? "#34D399" : "#059669";
+  const cRed = isDark ? "#F87171" : "#DC2626";
+  const cOrange = isDark ? "#FBBF24" : "#D97706";
+  const cBlue = isDark ? "#60A5FA" : "#2563EB";
+
+  const gold = isDark ? "#F5C96B" : "#B45309";
+  const goldSoft = isDark ? "rgba(245,201,107,0.12)" : "rgba(180,83,9,0.10)";
+  const goldBorder = isDark ? "rgba(245,201,107,0.25)" : "rgba(180,83,9,0.25)";
+
   return (
-    <main className="min-h-screen bg-[#090d14] px-4 py-6 text-white sm:px-6 sm:py-9 lg:px-10">
-      <div className="mx-auto max-w-7xl">
+    <main
+      style={{
+        minHeight: "100vh",
+        padding: "25px 18px 40px",
+        background: isDark
+          ? "radial-gradient(ellipse at 80% 0%, rgba(200,160,50,0.12), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(35,95,180,0.12), transparent 40%), linear-gradient(145deg, #101722, #151F2D 48%, #101722)"
+          : "radial-gradient(ellipse at 80% 0%, rgba(255,190,80,0.25), transparent 40%), radial-gradient(ellipse at 10% 70%, rgba(119,190,255,0.2), transparent 40%), linear-gradient(145deg, #eaf5ff, #dcecff 48%, #f7faff)",
+        color: isDark ? "#E8EEF8" : "#102d5c",
+        fontFamily: "Arial, Helvetica, sans-serif",
+      }}
+    >
+      <style>{`
+        @keyframes accSpin {
+          to { transform: rotate(360deg); }
+        }
+      `}</style>
+
+      <div style={{ maxWidth: 1000, margin: "0 auto" }}>
 
         {/* ENCABEZADO */}
-        <header className="mb-8">
+        <header style={{ marginBottom: 30 }}>
           <Link
             href="/admin"
-            className="inline-flex items-center gap-2 rounded-lg text-sm text-gray-400 transition hover:text-[#e3b65c]"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "10px 18px",
+              borderRadius: 20,
+              background: isDark ? "rgba(32,45,64,0.8)" : "rgba(255,255,255,0.8)",
+              border: isDark ? "1px solid #394A62" : "1px solid #9AC2FF",
+              color: isDark ? "#E8EEF8" : "#0751d8",
+              textDecoration: "none",
+              fontWeight: 700,
+              fontSize: 13,
+            }}
           >
-            <span>←</span>
-            Volver al panel administrativo
+            <span style={{ fontSize: 18 }}>←</span> Volver al panel administrativo
           </Link>
 
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+          <div
+            style={{
+              marginTop: 24,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "flex-end",
+              justifyContent: "space-between",
+              gap: 16,
+            }}
+          >
             <div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="h-1 w-8 rounded-full bg-[#d6a443]" />
-                <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#d6a443]">
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <span
+                  style={{
+                    width: 32,
+                    height: 4,
+                    borderRadius: 4,
+                    background: gold,
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 900,
+                    letterSpacing: 2,
+                    color: gold,
+                  }}
+                >
                   SG INVEST
                 </span>
               </div>
 
-              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: "clamp(28px, 5vw, 38px)",
+                  fontWeight: 900,
+                  letterSpacing: -1,
+                }}
+              >
                 Contabilidad
               </h1>
 
-              <p className="mt-2 max-w-xl text-sm text-gray-400">
+              <p
+                style={{
+                  margin: "8px 0 0",
+                  fontSize: 14,
+                  color: isDark ? "#A9B8CC" : "#526d94",
+                  maxWidth: 560,
+                  lineHeight: 1.5,
+                }}
+              >
                 Centro de control financiero y estadísticas generales de la plataforma.
               </p>
             </div>
@@ -177,9 +420,31 @@ export default function AccountingPage() {
             <button
               onClick={loadAccounting}
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d6a443]/30 bg-[#d6a443]/10 px-5 py-3 text-sm font-bold text-[#e8bd6b] shadow-lg transition hover:bg-[#d6a443]/20 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                padding: "12px 20px",
+                borderRadius: 16,
+                border: `1px solid ${goldBorder}`,
+                background: goldSoft,
+                color: gold,
+                fontWeight: 900,
+                fontSize: 13,
+                cursor: loading ? "not-allowed" : "pointer",
+                opacity: loading ? 0.6 : 1,
+                boxShadow: isDark ? "0 8px 20px rgba(0,0,0,0.2)" : "0 8px 20px rgba(30,85,160,0.08)",
+              }}
             >
-              <span className={loading ? "animate-spin" : ""}>↻</span>
+              <span
+                style={{
+                  display: "inline-block",
+                  animation: loading ? "accSpin 1s linear infinite" : "none",
+                }}
+              >
+                ↻
+              </span>
               {loading ? "Actualizando..." : "Actualizar datos"}
             </button>
           </div>
@@ -187,14 +452,35 @@ export default function AccountingPage() {
 
         {/* ERROR */}
         {error && (
-          <div className="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-5">
-            <p className="font-bold text-red-400">
+          <div
+            style={{
+              marginBottom: 20,
+              padding: 18,
+              borderRadius: 20,
+              border: isDark ? "1px solid #4D262B" : "1px solid #FECACA",
+              background: isDark ? "#331C1F" : "#FEF2F2",
+            }}
+          >
+            <p style={{ margin: 0, fontWeight: 900, color: cRed }}>
               Error al cargar la contabilidad
             </p>
-            <p className="mt-2 break-words text-sm text-red-300">
+            <p
+              style={{
+                margin: "8px 0 0",
+                fontSize: 13,
+                color: isDark ? "#FF8F9A" : "#DC2626",
+                overflowWrap: "anywhere",
+              }}
+            >
               {error}
             </p>
-            <p className="mt-3 text-xs text-gray-400">
+            <p
+              style={{
+                margin: "10px 0 0",
+                fontSize: 11,
+                color: isDark ? "#A9B8CC" : "#64748b",
+              }}
+            >
               Comprueba que has iniciado sesión con una cuenta autorizada como administrador.
             </p>
           </div>
@@ -202,9 +488,27 @@ export default function AccountingPage() {
 
         {/* CARGANDO */}
         {loading && !stats && (
-          <div className="rounded-2xl border border-white/10 bg-[#151c28] p-12 text-center">
-            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-gray-700 border-t-[#d6a443]" />
-            <p className="text-sm text-gray-300">
+          <div
+            style={{
+              borderRadius: 24,
+              border: isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)",
+              background: isDark ? "#192333" : "#ffffff",
+              padding: 50,
+              textAlign: "center",
+            }}
+          >
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                margin: "0 auto 16px",
+                borderRadius: "50%",
+                border: isDark ? "4px solid #303D50" : "4px solid #E2E8F0",
+                borderTopColor: gold,
+                animation: "accSpin 0.8s linear infinite",
+              }}
+            />
+            <p style={{ margin: 0, fontSize: 13, color: isDark ? "#A9B8CC" : "#64748b" }}>
               Cargando información financiera...
             </p>
           </div>
@@ -214,31 +518,56 @@ export default function AccountingPage() {
         {stats && (
           <>
             {/* RESUMEN */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div
+              style={{
+                marginBottom: 16,
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
               <div>
-                <h2 className="text-lg font-bold sm:text-xl">
+                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 900 }}>
                   Resumen financiero
                 </h2>
-                <p className="mt-1 text-xs text-gray-500">
+                <p style={{ margin: "4px 0 0", fontSize: 12, color: isDark ? "#8291A8" : "#64748b" }}>
                   Indicadores generales de SG INVEST
                 </p>
               </div>
 
-              <span className="rounded-full border border-[#d6a443]/20 bg-[#d6a443]/10 px-4 py-2 text-xs font-bold tracking-wider text-[#e8bd6b]">
-                ● USDT
+              <span
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: 20,
+                  border: `1px solid ${goldBorder}`,
+                  background: goldSoft,
+                  fontSize: 11,
+                  fontWeight: 900,
+                  letterSpacing: 1,
+                  color: gold,
+                }}
+              >
+                ● {stats.currency || "USDT"}
               </span>
             </div>
 
             {/* TARJETAS */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
-
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 15,
+              }}
+            >
               <StatCard
                 title="Dinero ingresado"
                 value={formatUSDT(stats.deposits)}
                 description="Depósitos externos confirmados y acreditados."
-                icon="↓"
-                color="text-emerald-400"
-                accent="bg-emerald-500"
+                icon="deposit"
+                color={cGreen}
+                accent={cGreen}
               />
 
               <StatCard
@@ -249,123 +578,207 @@ export default function AccountingPage() {
                     : "No disponible"
                 }
                 description="Retiros externos con registro verificable."
-                icon="↑"
-                color="text-orange-400"
-                accent="bg-orange-500"
+                icon="withdraw"
+                color={cOrange}
+                accent={cOrange}
               />
 
               <StatCard
                 title="Gasto en trading"
                 value={formatUSDT(stats.trading_spent)}
                 description="Comisiones más pérdidas de posiciones."
-                icon="↗"
-                color="text-red-400"
-                accent="bg-red-500"
+                icon="spent"
+                color={cRed}
+                accent={cRed}
               />
 
               <StatCard
                 title="Comisiones"
                 value={formatUSDT(stats.trading_fees)}
                 description="Comisiones registradas en aperturas y cierres."
-                icon="⌁"
-                color="text-orange-300"
-                accent="bg-orange-400"
+                icon="fees"
+                color={cOrange}
+                accent={cOrange}
               />
 
               <StatCard
                 title="Pérdidas en trading"
                 value={formatUSDT(stats.trading_losses)}
                 description="Pérdidas brutas de posiciones cerradas."
-                icon="↘"
-                color="text-red-400"
-                accent="bg-red-500"
+                icon="loss"
+                color={cRed}
+                accent={cRed}
               />
 
               <StatCard
                 title="Ganancias en trading"
                 value={formatUSDT(stats.trading_gains)}
                 description="Ganancias brutas antes de descontar comisiones."
-                icon="↗"
-                color="text-emerald-400"
-                accent="bg-emerald-500"
+                icon="gain"
+                color={cGreen}
+                accent={cGreen}
               />
 
               <StatCard
                 title="Inversión automática"
                 value={formatUSDT(stats.automatic_profit)}
                 description="Ganancias acumuladas generadas por las inversiones."
-                icon="◈"
-                color="text-emerald-400"
-                accent="bg-emerald-500"
+                icon="auto"
+                color={cGreen}
+                accent={cGreen}
               />
 
               <StatCard
                 title="Capital congelado"
                 value={formatUSDT(stats.frozen_capital)}
                 description="Capital principal en inversiones automáticas activas."
-                icon="❄"
-                color="text-blue-400"
-                accent="bg-blue-500"
+                icon="frozen"
+                color={cBlue}
+                accent={cBlue}
               />
             </div>
 
             {/* RESULTADO NETO */}
-            <section className="relative mt-7 overflow-hidden rounded-2xl border border-[#d6a443]/20 bg-gradient-to-br from-[#20202a] via-[#171c28] to-[#111722] p-5 shadow-xl sm:p-7">
-              <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#d6a443]/[0.07] blur-3xl" />
+            <section
+              style={{
+                position: "relative",
+                overflow: "hidden",
+                marginTop: 25,
+                borderRadius: 24,
+                border: `1px solid ${goldBorder}`,
+                background: isDark
+                  ? "linear-gradient(135deg, #1E2430 0%, #141B27 60%, #101722 100%)"
+                  : "linear-gradient(135deg, #FFFFFF 0%, #F1F7FF 60%, #EAF3FF 100%)",
+                padding: "26px 24px",
+                boxShadow: isDark
+                  ? "0 18px 40px rgba(0,0,0,0.3)"
+                  : "0 18px 40px rgba(30,85,160,0.10)",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  right: -60,
+                  top: -70,
+                  width: 220,
+                  height: 220,
+                  borderRadius: "50%",
+                  background: goldSoft,
+                  filter: "blur(20px)",
+                  pointerEvents: "none",
+                }}
+              />
 
-              <div className="relative">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              <div style={{ position: "relative" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d6a443]">
-                      Balance de trading
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: 11,
+                        fontWeight: 900,
+                        letterSpacing: 2,
+                        color: gold,
+                      }}
+                    >
+                      BALANCE DE TRADING
                     </p>
-                    <h2 className="mt-2 text-xl font-extrabold sm:text-2xl">
+                    <h2 style={{ margin: "6px 0 0", fontSize: 22, fontWeight: 900 }}>
                       Resultado neto
                     </h2>
-                    <p className="mt-1 text-xs text-gray-400">
+                    <p style={{ margin: "4px 0 0", fontSize: 12, color: isDark ? "#A9B8CC" : "#64748b" }}>
                       Ganancias menos pérdidas y comisiones.
                     </p>
                   </div>
 
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d6a443]/20 bg-[#d6a443]/10 text-2xl text-[#e8bd6b]">
-                    $
+                  <div
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 14,
+                      display: "grid",
+                      placeItems: "center",
+                      background: goldSoft,
+                      border: `1px solid ${goldBorder}`,
+                    }}
+                  >
+                    <StatIcon name="net" color={gold} />
                   </div>
                 </div>
 
                 <p
-                  className={`mt-6 break-words text-3xl font-black tracking-tight sm:text-4xl ${
-                    netTrading >= 0
-                      ? "text-emerald-400"
-                      : "text-red-400"
-                  }`}
+                  style={{
+                    margin: "20px 0 0",
+                    fontSize: "clamp(28px, 6vw, 40px)",
+                    fontWeight: 900,
+                    letterSpacing: -1,
+                    color: netTrading >= 0 ? cGreen : cRed,
+                    overflowWrap: "anywhere",
+                  }}
                 >
                   {formatUSDT(netTrading)}
                 </p>
 
-                <p className="mt-2 text-xs text-gray-500">
+                <p style={{ margin: "6px 0 0", fontSize: 11, color: isDark ? "#8291A8" : "#64748b" }}>
                   Resultado calculado con las posiciones cerradas registradas.
                 </p>
               </div>
             </section>
 
             {/* INFORMACIÓN */}
-            <section className="mt-7 rounded-2xl border border-white/[0.08] bg-[#131a25] p-5 sm:p-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d6a443]/10 text-lg text-[#e8bd6b]">
-                  ℹ
+            <section
+              style={{
+                marginTop: 25,
+                borderRadius: 24,
+                border: isDark ? "1px solid #303D50" : "1px solid rgba(190,215,250,0.75)",
+                background: isDark ? "#192333" : "#ffffff",
+                padding: 24,
+                boxShadow: isDark
+                  ? "0 12px 25px rgba(0,0,0,0.18)"
+                  : "0 12px 25px rgba(30,85,160,0.10)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    display: "grid",
+                    placeItems: "center",
+                    background: goldSoft,
+                    border: `1px solid ${goldBorder}`,
+                  }}
+                >
+                  <StatIcon name="info" color={gold} />
                 </div>
 
                 <div>
-                  <h3 className="font-bold">
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 900 }}>
                     Información contable
                   </h3>
-                  <p className="text-xs text-gray-500">
+                  <p style={{ margin: "2px 0 0", fontSize: 12, color: isDark ? "#8291A8" : "#64748b" }}>
                     Criterios utilizados para calcular los indicadores.
                   </p>
                 </div>
               </div>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div
+                style={{
+                  marginTop: 18,
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                  gap: 10,
+                }}
+              >
                 {[
                   "Solo se contabilizan depósitos externos confirmados y acreditados.",
                   "Las transferencias entre billeteras internas no cuentan como retiros externos.",
@@ -375,21 +788,49 @@ export default function AccountingPage() {
                 ].map((item, index) => (
                   <div
                     key={index}
-                    className="flex gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
+                    style={{
+                      display: "flex",
+                      gap: 10,
+                      alignItems: "flex-start",
+                      padding: 12,
+                      borderRadius: 14,
+                      border: isDark ? "1px solid #2A3A50" : "1px solid #E0EDFF",
+                      background: isDark ? "rgba(255,255,255,0.02)" : "#F8FBFF",
+                    }}
                   >
-                    <span className="text-[#d6a443]">✓</span>
-                    <p className="text-xs leading-relaxed text-gray-400">
+                    <span style={{ color: gold, fontWeight: 900, fontSize: 13 }}>✓</span>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: 12,
+                        lineHeight: 1.5,
+                        color: isDark ? "#A9B8CC" : "#64748b",
+                      }}
+                    >
                       {item}
                     </p>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-6 border-t border-white/[0.07] pt-4">
-                <p className="text-xs text-gray-500">
+              <div
+                style={{
+                  marginTop: 22,
+                  paddingTop: 16,
+                  borderTop: isDark ? "1px solid #303D50" : "1px solid #E2E8F0",
+                }}
+              >
+                <p style={{ margin: 0, fontSize: 11, color: isDark ? "#8291A8" : "#64748b" }}>
                   Última actualización
                 </p>
-                <p className="mt-1 text-sm font-medium text-gray-300">
+                <p
+                  style={{
+                    margin: "4px 0 0",
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: isDark ? "#E8EEF8" : "#102d5c",
+                  }}
+                >
                   {lastUpdate || "Pendiente"}
                 </p>
               </div>
@@ -399,4 +840,4 @@ export default function AccountingPage() {
       </div>
     </main>
   );
-}
+          }
