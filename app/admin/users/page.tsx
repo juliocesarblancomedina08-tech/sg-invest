@@ -25,15 +25,18 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [errorMsg, setErrorMsg] = useState(""); // NUEVO ESTADO PARA ERRORES
+  const [errorMsg, setErrorMsg] = useState("");
   
   // Estados para el modal
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [userDetails, setUserDetails] = useState<any>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  
+  // Estados para modificar saldo
   const [actionAmount, setActionAmount] = useState("");
   const [actionWallet, setActionWallet] = useState("main");
   const [actionReason, setActionReason] = useState("Ajuste de Admin");
+  const [actionType, setActionType] = useState<"add" | "deduct">("add"); // NUEVO
   const [processingAction, setProcessingAction] = useState(false);
 
   useEffect(() => {
@@ -49,12 +52,10 @@ export default function AdminUsersPage() {
       
       if (error) {
         console.error("Error cargando usuarios:", error);
-        setErrorMsg(`Error de Supabase: ${error.message} (Código: ${error.code})`);
+        setErrorMsg(`Error de Supabase: ${error.message}`);
       } else if (data) {
         setUsers(data);
         setErrorMsg("");
-      } else {
-        setErrorMsg("No se recibieron datos de Supabase.");
       }
       
       setLoading(false);
@@ -67,6 +68,7 @@ export default function AdminUsersPage() {
     setLoadingDetails(true);
     setUserDetails(null);
     setActionAmount("");
+    setActionType("add");
 
     const { data, error } = await supabase.rpc("admin_get_user_details", { p_user_id: user.id });
     
@@ -79,20 +81,28 @@ export default function AdminUsersPage() {
   };
 
   const handleModifyBalance = async () => {
-    if (!selectedUser || !actionAmount || isNaN(Number(actionAmount))) return;
+    if (!selectedUser) return;
+    
+    const cleanAmount = Math.abs(Number(actionAmount));
+    if (!actionAmount || isNaN(cleanAmount) || cleanAmount <= 0) {
+      alert("Introduce una cantidad válida mayor a 0.");
+      return;
+    }
+
     setProcessingAction(true);
 
-    const amount = Number(actionAmount);
+    // Si es descontar, lo enviamos en negativo a la función SQL
+    const finalAmount = actionType === "add" ? cleanAmount : -cleanAmount;
     
     const { data, error } = await supabase.rpc("admin_modify_balance", {
       p_user_id: selectedUser.id,
       p_wallet_type: actionWallet,
-      p_amount: amount,
+      p_amount: finalAmount,
       p_reason: actionReason || "Ajuste manual del administrador"
     });
 
     if (!error && data?.success) {
-      alert(`Saldo modificado con éxito.`);
+      alert(`Saldo ${actionType === "add" ? "agregado" : "descontado"} con éxito.`);
       openUserDetails(selectedUser);
     } else {
       alert(`Error al modificar el saldo: ${error?.message || "Desconocido"}`);
@@ -124,7 +134,6 @@ export default function AdminUsersPage() {
           <p style={{ color: isDark ? "#A9B8CC" : "#526d94", fontSize: 14, marginTop: 8 }}>Busca, administra saldos y revisa movimientos.</p>
         </header>
 
-        {/* MOSTRAR ERROR SI HAY ALGUNO */}
         {errorMsg && (
           <div style={{ padding: 15, background: "rgba(239, 68, 68, 0.1)", border: "1px solid #EF4444", borderRadius: 15, color: "#EF4444", fontWeight: 700, marginBottom: 20 }}>
             {errorMsg}
@@ -194,6 +203,46 @@ export default function AdminUsersPage() {
                 <h3 style={{ fontSize: 14, fontWeight: 900, color: isDark ? "#A9B8CC" : "#64748b", marginBottom: 10 }}>MODIFICAR SALDO</h3>
                 <div style={{ background: isDark ? "#111B29" : "#F8FAFC", padding: 20, borderRadius: 20, border: isDark ? "1px solid #39485E" : "1px solid #E2E8F0", marginBottom: 25 }}>
                   <div style={{ display: "grid", gap: 15 }}>
+                    
+                    {/* NUEVO SELECTOR: AGREGAR O DESCONTAR */}
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Tipo de operación</label>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                        <button
+                          type="button"
+                          onClick={() => setActionType("add")}
+                          style={{
+                            padding: "12px",
+                            borderRadius: 12,
+                            border: actionType === "add" ? "2px solid #10B981" : (isDark ? "1px solid #39485E" : "1px solid #CBD5E1"),
+                            background: actionType === "add" ? "rgba(16, 185, 129, 0.15)" : "transparent",
+                            color: actionType === "add" ? "#10B981" : (isDark ? "#A9B8CC" : "#64748b"),
+                            fontWeight: 900,
+                            fontSize: 13,
+                            cursor: "pointer"
+                          }}
+                        >
+                          ＋ Agregar crédito
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActionType("deduct")}
+                          style={{
+                            padding: "12px",
+                            borderRadius: 12,
+                            border: actionType === "deduct" ? "2px solid #EF4444" : (isDark ? "1px solid #39485E" : "1px solid #CBD5E1"),
+                            background: actionType === "deduct" ? "rgba(239, 68, 68, 0.15)" : "transparent",
+                            color: actionType === "deduct" ? "#EF4444" : (isDark ? "#A9B8CC" : "#64748b"),
+                            fontWeight: 900,
+                            fontSize: 13,
+                            cursor: "pointer"
+                          }}
+                        >
+                          － Descontar crédito
+                        </button>
+                      </div>
+                    </div>
+
                     <div>
                       <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Billetera</label>
                       <select value={actionWallet} onChange={(e) => setActionWallet(e.target.value)} style={{ width: "100%", padding: 12, borderRadius: 10, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#192333" : "#fff", color: isDark ? "#fff" : "#102d5c", fontWeight: 700 }}>
@@ -202,16 +251,41 @@ export default function AdminUsersPage() {
                         <option value="automatic">Inversión Automática</option>
                       </select>
                     </div>
+
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Cantidad (Usa negativo para restar)</label>
-                      <input type="number" placeholder="Ej: 50 o -20" value={actionAmount} onChange={(e) => setActionAmount(e.target.value)} style={{ width: "100%", padding: 12, borderRadius: 10, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#192333" : "#fff", color: isDark ? "#fff" : "#102d5c", fontWeight: 700 }} />
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Cantidad (Solo números positivos)</label>
+                      <input 
+                        type="number" 
+                        min="0"
+                        step="any"
+                        placeholder="Ej: 50" 
+                        value={actionAmount} 
+                        onChange={(e) => setActionAmount(e.target.value)} 
+                        style={{ width: "100%", padding: 12, borderRadius: 10, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#192333" : "#fff", color: isDark ? "#fff" : "#102d5c", fontWeight: 700 }} 
+                      />
                     </div>
+
                     <div>
                       <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Motivo</label>
                       <input type="text" value={actionReason} onChange={(e) => setActionReason(e.target.value)} style={{ width: "100%", padding: 12, borderRadius: 10, border: isDark ? "1px solid #39485E" : "1px solid #CBD5E1", background: isDark ? "#192333" : "#fff", color: isDark ? "#fff" : "#102d5c", fontWeight: 700 }} />
                     </div>
-                    <button onClick={handleModifyBalance} disabled={processingAction} style={{ width: "100%", padding: 15, borderRadius: 12, border: "none", background: "linear-gradient(135deg, #3B82F6, #1D4ED8)", color: "#fff", fontWeight: 900, fontSize: 15, cursor: processingAction ? "not-allowed" : "pointer" }}>
-                      {processingAction ? "Procesando..." : "Aplicar Cambio de Saldo"}
+
+                    <button 
+                      onClick={handleModifyBalance} 
+                      disabled={processingAction} 
+                      style={{ 
+                        width: "100%", 
+                        padding: 15, 
+                        borderRadius: 12, 
+                        border: "none", 
+                        background: actionType === "add" ? "linear-gradient(135deg, #10B981, #047857)" : "linear-gradient(135deg, #EF4444, #991B1B)", 
+                        color: "#fff", 
+                        fontWeight: 900, 
+                        fontSize: 15, 
+                        cursor: processingAction ? "not-allowed" : "pointer" 
+                      }}
+                    >
+                      {processingAction ? "Procesando..." : actionType === "add" ? "Aplicar: Agregar Crédito" : "Aplicar: Descontar Crédito"}
                     </button>
                   </div>
                 </div>
@@ -242,4 +316,4 @@ export default function AdminUsersPage() {
 
     </main>
   );
-         }
+    }
