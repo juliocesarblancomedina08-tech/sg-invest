@@ -1,112 +1,75 @@
-
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-async function getBinancePrice() {
-  const url = new URL(
-    "https://api.binance.com/api/v3/ticker/price"
-  );
-
-  url.searchParams.set("symbol", "BTCUSDT");
-
-  const response = await fetch(url.toString(), {
-    cache: "no-store",
-    signal: AbortSignal.timeout(8000)
-  });
-
-  if (!response.ok) {
-    throw new Error(`Binance HTTP ${response.status}`);
-  }
-
-  const data = await response.json();
-  const price = Number(data.price);
-
-  if (data.symbol !== "BTCUSDT" || !Number.isFinite(price) || price <= 0) {
-    throw new Error("Respuesta de Binance no válida");
-  }
-
-  return {
-    price,
-    source: "Binance",
-    quoteCurrency: "USDT"
-  };
-}
-
-async function getCoinbasePrice() {
-  // Primero intenta obtener BTC-USDT.
-  const products = ["BTC-USDT", "BTC-USD"];
-
-  for (const product of products) {
-    try {
-      const response = await fetch(
-        `https://api.exchange.coinbase.com/products/${product}/ticker`,
-        {
-          cache: "no-store",
-          headers: {
-            Accept: "application/json"
-          },
-          signal: AbortSignal.timeout(8000)
-        }
-      );
-
-      if (!response.ok) continue;
-
-      const data = await response.json();
-      const price = Number(data.price);
-
-      if (Number.isFinite(price) && price > 0) {
-        return {
-          price,
-          source: "Coinbase",
-          quoteCurrency: product.endsWith("-USDT")
-            ? "USDT"
-            : "USD"
-        };
-      }
-    } catch {
-      // Intenta el siguiente mercado.
-    }
-  }
-
-  throw new Error("Coinbase tampoco respondió con un precio válido");
-}
-
 export async function GET() {
   try {
-    let result;
+    const url = new URL(
+      "https://fapi.bitunix.com/api/v1/futures/market/tickers"
+    );
 
-    try {
-      result = await getBinancePrice();
-    } catch (binanceError) {
-      console.error("Binance no disponible:", binanceError);
+    url.searchParams.set("symbols", "BTCUSDT");
 
-      result = await getCoinbasePrice();
+    const response = await fetch(url.toString(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Bitunix HTTP ${response.status}`);
+    }
+
+    const result = await response.json();
+
+    if (result.code !== 0 || !Array.isArray(result.data)) {
+      throw new Error("Respuesta inválida de Bitunix");
+    }
+
+    const ticker = result.data.find(
+      (item: { symbol?: string }) => item.symbol === "BTCUSDT"
+    );
+
+    if (!ticker) {
+      throw new Error("BTCUSDT no encontrado en Bitunix");
+    }
+
+    const price = Number(ticker.markPrice);
+    const lastPrice = Number(ticker.lastPrice);
+
+    if (
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !Number.isFinite(lastPrice) ||
+      lastPrice <= 0
+    ) {
+      throw new Error("Precio de Bitunix no válido");
     }
 
     return NextResponse.json(
       {
         success: true,
         symbol: "BTC/USDT",
-        price: result.price,
-        source: result.source,
-        quoteCurrency: result.quoteCurrency,
-        timestamp: new Date().toISOString()
+        price,
+        markPrice: price,
+        lastPrice,
+        source: "Bitunix Futures",
+        quoteCurrency: "USDT",
+        timestamp: new Date().toISOString(),
       },
       {
         headers: {
-          "Cache-Control": "no-store, no-cache, must-revalidate"
-        }
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
       }
     );
   } catch (error) {
-    console.error("Fallaron las fuentes de precio:", error);
+    console.error("Error obteniendo precio Bitunix:", error);
 
     return NextResponse.json(
       {
         success: false,
-        error: "No se pudo obtener el precio de BTC/USDT"
+        error: "No se pudo obtener el precio de BTC/USDT desde Bitunix",
       },
       { status: 503 }
     );
