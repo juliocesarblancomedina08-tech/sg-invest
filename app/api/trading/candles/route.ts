@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const INTERVALS = [
   "1m",
@@ -20,7 +21,6 @@ type BitunixCandle = {
   low: string;
   close: string;
   baseVol?: string;
-  quoteVol?: string;
 };
 
 type Candle = {
@@ -38,7 +38,10 @@ export async function GET(request: NextRequest) {
 
   if (!INTERVALS.includes(requestedInterval as Interval)) {
     return NextResponse.json(
-      { success: false, error: "Intervalo no válido." },
+      {
+        success: false,
+        error: "Intervalo no válido.",
+      },
       { status: 400 }
     );
   }
@@ -53,7 +56,7 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("symbol", "BTCUSDT");
     url.searchParams.set("interval", interval);
     url.searchParams.set("limit", "200");
-    url.searchParams.set("type", "LAST_PRICE");
+    url.searchParams.set("type", "MARK_PRICE");
 
     const response = await fetch(url.toString(), {
       cache: "no-store",
@@ -61,13 +64,15 @@ export async function GET(request: NextRequest) {
     });
 
     if (!response.ok) {
-      throw new Error("Bitunix no disponible.");
+      throw new Error(`Bitunix HTTP ${response.status}`);
     }
 
     const result = await response.json();
 
     if (result.code !== 0 || !Array.isArray(result.data)) {
-      throw new Error("Respuesta inválida de Bitunix.");
+      throw new Error(
+        result.msg || "Respuesta inválida de Bitunix."
+      );
     }
 
     const candles: Candle[] = result.data
@@ -87,7 +92,11 @@ export async function GET(request: NextRequest) {
           Number.isFinite(candle.low) &&
           Number.isFinite(candle.close) &&
           Number.isFinite(candle.volume) &&
-          candle.time > 0
+          candle.time > 0 &&
+          candle.open > 0 &&
+          candle.high > 0 &&
+          candle.low > 0 &&
+          candle.close > 0
       )
       .sort((a: Candle, b: Candle) => a.time - b.time);
 
@@ -95,12 +104,20 @@ export async function GET(request: NextRequest) {
       throw new Error("Bitunix no devolvió velas válidas.");
     }
 
-    return NextResponse.json({
-      success: true,
-      source: "Bitunix Futures",
-      interval,
-      candles,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        source: "Bitunix Futures MARK_PRICE",
+        symbol: "BTCUSDT",
+        interval,
+        candles,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
   } catch (error) {
     console.error("Trading candles error:", error);
 
