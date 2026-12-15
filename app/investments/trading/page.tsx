@@ -51,6 +51,26 @@ const TIMEFRAMES = [
   { label: "4H", value: "4h" },
 ];
 
+const WS_URL = "wss://fapi.bitunix.com/public/";
+
+const WS_CHANNELS: Record<string, string> = {
+  "1m": "mark_kline_1min",
+  "5m": "mark_kline_5min",
+  "15m": "mark_kline_15min",
+  "30m": "mark_kline_30min",
+  "1h": "mark_kline_60min",
+  "4h": "mark_kline_4h",
+};
+
+const TIMEFRAME_MS: Record<string, number> = {
+  "1m": 60_000,
+  "5m": 300_000,
+  "15m": 900_000,
+  "30m": 1_800_000,
+  "1h": 3_600_000,
+  "4h": 14_400_000,
+};
+
 function money(value: number) {
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
@@ -63,6 +83,55 @@ function shortMoney(value: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
   }).format(value);
+}
+
+function getMaintenanceRate(positionValue: number) {
+  if (positionValue <= 100_000) return 0.003;
+  if (positionValue <= 400_000) return 0.004;
+  if (positionValue <= 1_000_000) return 0.005;
+  if (positionValue <= 4_000_000) return 0.0065;
+  if (positionValue <= 10_000_000) return 0.01;
+  if (positionValue <= 20_000_000) return 0.02;
+  if (positionValue <= 30_000_000) return 0.025;
+  if (positionValue <= 50_000_000) return 0.05;
+  if (positionValue <= 80_000_000) return 0.1;
+  if (positionValue <= 120_000_000) return 0.25;
+  return 0.5;
+}
+
+function calculateEstimatedLiquidation(
+  currentPrice: number,
+  margin: number,
+  leverage: number,
+  side: "long" | "short"
+) {
+  if (
+    currentPrice <= 0 ||
+    margin <= 0 ||
+    leverage <= 0
+  ) {
+    return 0;
+  }
+
+  const positionValue = margin * leverage;
+  const quantity = positionValue / currentPrice;
+  const maintenanceRate =
+    getMaintenanceRate(positionValue);
+
+  const maintenanceMargin =
+    positionValue * maintenanceRate;
+
+  const availableLoss = margin - maintenanceMargin;
+
+  if (quantity <= 0 || availableLoss <= 0) {
+    return currentPrice;
+  }
+
+  const priceDifference = availableLoss / quantity;
+
+  return side === "long"
+    ? Math.max(0, currentPrice - priceDifference)
+    : currentPrice + priceDifference;
 }
 
 function TradingChart({
@@ -90,6 +159,7 @@ function TradingChart({
   const volumeSeriesRef = useRef<any>(null);
   const emaSeriesRef = useRef<any>(null);
   const priceLinesRef = useRef<any[]>([]);
+  const visibleRangeRef = useRef(false);
 
   const [chartReady, setChartReady] = useState(false);
   const [chartError, setChartError] = useState("");
@@ -236,6 +306,7 @@ function TradingChart({
       volumeSeriesRef.current = null;
       emaSeriesRef.current = null;
       priceLinesRef.current = [];
+      visibleRangeRef.current = false;
       setChartReady(false);
     };
   }, [fullscreen]);
@@ -299,7 +370,10 @@ function TradingChart({
       emaSeriesRef.current?.setData([]);
     }
 
-    chartRef.current?.timeScale().fitContent();
+    if (chartData.length > 0 && !visibleRangeRef.current) {
+      chartRef.current?.timeScale().fitContent();
+      visibleRangeRef.current = true;
+    }
   }, [chartData, chartReady, showEMA]);
 
   useEffect(() => {
@@ -381,7 +455,7 @@ function TradingChart({
         <div>
           <strong style={{ fontSize: 14 }}>BTC/USDT</strong>
           <div style={{ color: "#A9B8CC", fontSize: 10 }}>
-            {timeframe} · Velas japonesas
+            {timeframe} · Velas japonesas · Mark Price
           </div>
         </div>
 
@@ -530,26 +604,16 @@ export default function TradingPage() {
       );
     }
 
-    setPrice(Number(data.price));
-    setSource(data.source || "Mercado");
-  }, []);
+    const currentMarkPrice = Number(data.price);
 
-  const loadCandles = useCallback(async () => {
-    const response = await fetch(
-      `/api/trading/candles?interval=${timeframe}`,
-      { cache: "no-store" }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(
-        data.error || "No se pudieron obtener las velas."
-      );
+    if (
+      Number.isFinite(currentMarkPrice) &&
+      currentMarkPrice > 0
+    ) {
+      setPrice(currentMarkPrice);
+      setSource(data.source || "Bitunix Mark Price");
     }
-
-    setCandles(data.candles || []);
-  }, [timeframe]);
+  }, []);
 
   const loadAccount = useCallback(async () => {
     const token = await getToken();
@@ -600,7 +664,6 @@ export default function TradingPage() {
       await Promise.all([
         loadPrice(),
         loadAccount(),
-        loadCandles(),
       ]);
 
       setError("");
@@ -613,7 +676,7 @@ export default function TradingPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadPrice, loadAccount, loadCandles]);
+  }, [loadPrice, loadAccount]);
 
   useEffect(() => {
     refresh();
@@ -622,6 +685,220 @@ export default function TradingPage() {
 
     return () => window.clearInterval(interval);
   }, [refresh]);
+
+  // WebSocket público de Bitunix: Mark Price y velas Mark Price.
+  useEffect(() => {
+    let socket: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
+    let cancelled = false;
+
+    const channel = WS_CHANNELS[timeframe];
+    const intervalMs = TIMEFRAME_MS[timeframe];
+
+    if (!channel || !intervalMs) return;
+
+    async function loadInitialCandles() {
+      try {
+        const response = await fetch(
+          `/api/trading/candles?interval=${timeframe}`,
+          { cache: "no-store" }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success || cancelled) return;
+
+        const historicalCandles: Candle[] =
+          (data.candles || []).map((candle: any) => ({
+            time: Number(candle.time),
+            open: Number(candle.open),
+            high: Number(candle.high),
+            low: Number(candle.low),
+            close: Number(candle.close),
+            volume: Number(candle.volume || 0),
+          }));
+
+        setCandles((previous) => {
+          if (cancelled) return previous;
+
+          const merged = new Map<number, Candle>();
+
+          for (const candle of historicalCandles) {
+            if (Number.isFinite(candle.time)) {
+              merged.set(candle.time, candle);
+            }
+          }
+
+          // Conserva las actualizaciones WebSocket recibidas
+          // mientras se descargaba el histórico.
+          for (const candle of previous) {
+            if (Number.isFinite(candle.time)) {
+              merged.set(candle.time, candle);
+            }
+          }
+
+          return [...merged.values()]
+            .sort((a, b) => a.time - b.time)
+            .slice(-200);
+        });
+      } catch (error) {
+        console.error("Error cargando velas iniciales:", error);
+      }
+    }
+
+    function connect() {
+      if (cancelled) return;
+
+      try {
+        socket = new WebSocket(WS_URL);
+      } catch {
+        reconnectTimer = setTimeout(connect, 3000);
+        return;
+      }
+
+      socket.onopen = () => {
+        if (!socket || cancelled) return;
+
+        socket.send(
+          JSON.stringify({
+            op: "subscribe",
+            args: [
+              { symbol: "BTCUSDT", ch: "price" },
+              { symbol: "BTCUSDT", ch: channel },
+            ],
+          })
+        );
+
+        pingTimer = setInterval(() => {
+          if (socket?.readyState === WebSocket.OPEN) {
+            socket.send(
+              JSON.stringify({
+                op: "ping",
+                ping: Math.floor(Date.now() / 1000),
+              })
+            );
+          }
+        }, 25000);
+
+        loadInitialCandles();
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data);
+
+          if (message.op === "pong") return;
+
+          if (message.ch === "price" && message.data) {
+            const markPrice = Number(message.data.mp);
+
+            if (
+              Number.isFinite(markPrice) &&
+              markPrice > 0
+            ) {
+              setPrice(markPrice);
+              setSource("Bitunix Mark Price · Tiempo real");
+            }
+
+            return;
+          }
+
+          if (message.ch === channel && message.data) {
+            const item = message.data;
+            const timestamp = Number(message.ts);
+
+            const open = Number(item.o);
+            const high = Number(item.h);
+            const low = Number(item.l);
+            const close = Number(item.c);
+            const volume = Number(item.b ?? 0);
+
+            if (
+              !Number.isFinite(timestamp) ||
+              !Number.isFinite(open) ||
+              !Number.isFinite(high) ||
+              !Number.isFinite(low) ||
+              !Number.isFinite(close)
+            ) {
+              return;
+            }
+
+            const candleTime =
+              Math.floor(timestamp / intervalMs) * intervalMs;
+
+            const newCandle: Candle = {
+              time: candleTime,
+              open,
+              high,
+              low,
+              close,
+              volume: Number.isFinite(volume) ? volume : 0,
+            };
+
+            setCandles((previous) => {
+              const updated = [...previous];
+
+              const index = updated.findIndex(
+                (candle) => candle.time === candleTime
+              );
+
+              if (index >= 0) {
+                updated[index] = newCandle;
+              } else {
+                updated.push(newCandle);
+              }
+
+              updated.sort((a, b) => a.time - b.time);
+
+              return updated.slice(-200);
+            });
+          }
+        } catch (error) {
+          console.error(
+            "Error procesando mensaje de Bitunix:",
+            error
+          );
+        }
+      };
+
+      socket.onerror = () => {
+        socket?.close();
+      };
+
+      socket.onclose = () => {
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
+
+        if (!cancelled) {
+          reconnectTimer = setTimeout(connect, 3000);
+        }
+      };
+    }
+
+    setCandles([]);
+    loadInitialCandles();
+    connect();
+
+    return () => {
+      cancelled = true;
+
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+      }
+
+      if (pingTimer) {
+        clearInterval(pingTimer);
+      }
+
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+    };
+  }, [timeframe]);
 
   useEffect(() => {
     if (!message) return;
@@ -635,7 +912,7 @@ export default function TradingPage() {
 
   const marginNumber = Number(margin);
 
-  // Ya no se cobra comisión al abrir.
+  // No se cobra comisión al abrir.
   const maxMargin = balance > 0 ? balance : 0;
 
   const validMargin =
@@ -651,15 +928,22 @@ export default function TradingPage() {
   const totalRequired = marginNumber;
 
   const estimatedLiquidation = useMemo(() => {
-    if (!price) return 0;
+    return calculateEstimatedLiquidation(
+      price,
+      marginNumber,
+      leverage,
+      "long"
+    );
+  }, [price, marginNumber, leverage]);
 
-    return price * (1 - 0.995 / leverage);
-  }, [price, leverage]);
-
-  function estimatedShortLiquidation() {
-    if (!price) return 0;
-    return price * (1 + 0.995 / leverage);
-  }
+  const estimatedShortLiquidation = useMemo(() => {
+    return calculateEstimatedLiquidation(
+      price,
+      marginNumber,
+      leverage,
+      "short"
+    );
+  }, [price, marginNumber, leverage]);
 
   function unrealizedPnl(position: Position) {
     if (!price) return 0;
@@ -1014,7 +1298,7 @@ export default function TradingPage() {
               color: "#FFFFFF",
             }}
           >
-            <strong>BTC/USDT · TradingView</strong>
+            <strong>BTC/USDT · Bitunix</strong>
 
             <div style={{ textAlign: "right" }}>
               <div style={{ color: "#26C98B", fontSize: 11 }}>
@@ -1282,8 +1566,8 @@ export default function TradingPage() {
             >
               <span>Liquidación estimada SHORT</span>
               <strong>
-                {price
-                  ? `$${money(estimatedShortLiquidation())}`
+                {estimatedShortLiquidation
+                  ? `$${money(estimatedShortLiquidation)}`
                   : "—"}
               </strong>
             </div>
