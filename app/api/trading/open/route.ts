@@ -6,65 +6,47 @@ import { supabaseAdmin } from "../../../../lib/supabase-admin";
 export const dynamic = "force-dynamic";
 
 async function getTrustedPrice(): Promise<number> {
-  try {
-    const url = new URL(
-      "https://api.binance.com/api/v3/ticker/price"
-    );
-    url.searchParams.set("symbol", "BTCUSDT");
-
-    const response = await fetch(url.toString(), {
+  const response = await fetch(
+    "https://fapi.bitunix.com/api/v1/futures/market/tickers?symbols=BTCUSDT",
+    {
       cache: "no-store",
       signal: AbortSignal.timeout(8000),
-    });
-
-    if (!response.ok) {
-      throw new Error("Binance no disponible");
+      headers: {
+        Accept: "application/json",
+      },
     }
+  );
 
-    const data = await response.json();
-    const price = Number(data.price);
-
-    if (
-      data.symbol !== "BTCUSDT" ||
-      !Number.isFinite(price) ||
-      price <= 0
-    ) {
-      throw new Error("Precio de Binance inválido");
-    }
-
-    return price;
-  } catch (error) {
-    console.error("Binance falló:", error);
-  }
-
-  try {
-    const response = await fetch(
-      "https://api.exchange.coinbase.com/products/BTC-USDT/ticker",
-      {
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(8000),
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Coinbase no disponible");
-    }
-
-    const data = await response.json();
-    const price = Number(data.price);
-
-    if (!Number.isFinite(price) || price <= 0) {
-      throw new Error("Precio de Coinbase inválido");
-    }
-
-    return price;
-  } catch (error) {
-    console.error("Coinbase falló:", error);
+  if (!response.ok) {
     throw new Error(
-      "No hay una fuente de precio BTC/USDT disponible."
+      "No se pudo consultar el precio actual de Bitunix."
     );
   }
+
+  const result = await response.json();
+
+  if (result.code !== 0 || !Array.isArray(result.data)) {
+    throw new Error(
+      "Bitunix devolvió una respuesta de precio inválida."
+    );
+  }
+
+  const ticker = result.data.find(
+    (item: any) => item.symbol === "BTCUSDT"
+  );
+
+  const markPrice = Number(ticker?.markPrice);
+
+  if (
+    !Number.isFinite(markPrice) ||
+    markPrice <= 0
+  ) {
+    throw new Error(
+      "El Mark Price de BTCUSDT no es válido."
+    );
+  }
+
+  return markPrice;
 }
 
 export async function POST(request: NextRequest) {
@@ -73,7 +55,10 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json(
-        { success: false, error: "No autorizado." },
+        {
+          success: false,
+          error: "No autorizado.",
+        },
         { status: 401 }
       );
     }
@@ -86,37 +71,55 @@ export async function POST(request: NextRequest) {
 
     if (side !== "long" && side !== "short") {
       return NextResponse.json(
-        { success: false, error: "Tipo de operación inválido." },
+        {
+          success: false,
+          error: "Tipo de operación inválido.",
+        },
         { status: 400 }
       );
     }
 
     if (![1, 2, 5, 10, 20, 50, 100].includes(leverage)) {
       return NextResponse.json(
-        { success: false, error: "Apalancamiento inválido." },
+        {
+          success: false,
+          error: "Apalancamiento inválido.",
+        },
         { status: 400 }
       );
     }
 
-    if (!Number.isFinite(rawMargin) || rawMargin <= 0) {
+    if (
+      !Number.isFinite(rawMargin) ||
+      rawMargin <= 0
+    ) {
       return NextResponse.json(
-        { success: false, error: "Margen inválido." },
+        {
+          success: false,
+          error: "Margen inválido.",
+        },
         { status: 400 }
       );
     }
 
-    // Limitar el margen a un máximo de 9 decimales.
     const margin = Number(rawMargin.toFixed(9));
 
     if (!Number.isFinite(margin) || margin <= 0) {
       return NextResponse.json(
-        { success: false, error: "Margen inválido." },
+        {
+          success: false,
+          error: "Margen inválido.",
+        },
         { status: 400 }
       );
     }
 
+    // Obtener el Mark Price actualizado de Bitunix
+    // inmediatamente antes de abrir la operación.
     const price = await getTrustedPrice();
 
+    // Registrar la operación usando exactamente
+    // el precio obtenido de Bitunix.
     const { data, error } = await supabaseAdmin.rpc(
       "sg_futures_open_position",
       {
@@ -164,6 +167,8 @@ export async function POST(request: NextRequest) {
       message: "Posición simulada abierta correctamente.",
       position: data,
       entryPrice: price,
+      markPrice: price,
+      priceSource: "Bitunix Mark Price",
       symbol: "BTC/USDT",
       leverage,
       side,
