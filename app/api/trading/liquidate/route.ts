@@ -5,45 +5,49 @@ import { supabaseAdmin } from "../../../../lib/supabase-admin";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-async function getBitcoinPrice(): Promise<{
+async function getBitcoinMarkPrice(): Promise<{
   price: number;
   source: string;
 }> {
-  try {
-    const response = await fetch(
-      "https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT",
-      { cache: "no-store" }
-    );
-
-    if (response.ok) {
-      const data = await response.json();
-      const price = Number(data.price);
-
-      if (Number.isFinite(price) && price > 0) {
-        return { price, source: "Binance" };
-      }
-    }
-  } catch (error) {
-    console.error("[TRADING LIQUIDATION] Binance falló:", error);
-  }
-
   const response = await fetch(
-    "https://api.exchange.coinbase.com/products/BTC-USDT/ticker",
-    { cache: "no-store" }
+    "https://fapi.bitunix.com/api/v1/futures/market/tickers?symbols=BTCUSDT",
+    {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Accept: "application/json",
+      },
+    }
   );
 
   if (!response.ok) {
-    throw new Error("No se pudo obtener el precio BTC/USDT");
+    throw new Error("Bitunix no está disponible para obtener Mark Price.");
   }
 
-  const data = await response.json();
-  const price = Number(data.price);
+  const result = await response.json();
+
+  if (result.code !== 0 || !Array.isArray(result.data)) {
+    throw new Error("Respuesta inválida de Mark Price de Bitunix.");
+  }
+
+  const ticker = result.data.find(
+    (item: { symbol?: string }) => item.symbol === "BTCUSDT"
+  );
+
+  if (!ticker) {
+    throw new Error("Bitunix no devolvió BTCUSDT.");
+  }
+
+  const price = Number(ticker.markPrice);
 
   if (!Number.isFinite(price) || price <= 0) {
-    throw new Error("Precio BTC/USDT inválido");
+    throw new Error("Mark Price de Bitunix inválido.");
   }
 
-  return { price, source: "Coinbase" };
+  return {
+    price,
+    source: "Bitunix Mark Price",
+  };
 }
 
 export async function GET(request: NextRequest) {
@@ -60,10 +64,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { price, source } = await getBitcoinPrice();
+    const { price, source } = await getBitcoinMarkPrice();
 
     console.log("[TRADING LIQUIDATION] Inicio:", {
-      price,
+      markPrice: price,
       source,
       timestamp: new Date().toISOString(),
     });
@@ -114,8 +118,9 @@ export async function GET(request: NextRequest) {
 
         console.warn("[TRADING LIQUIDATION] POSICIÓN LIQUIDADA:", {
           position_id: position.id,
-          price,
+          markPrice: price,
           margin: data.liquidated_margin,
+          liquidationPrice: data.liquidation_price,
         });
       }
     }
@@ -123,6 +128,7 @@ export async function GET(request: NextRequest) {
     const result = {
       success: errors.length === 0,
       price,
+      markPrice: price,
       source,
       checked,
       liquidated,
@@ -139,7 +145,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: "Error ejecutando el motor de liquidación",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Error ejecutando el motor de liquidación",
       },
       { status: 500 }
     );
