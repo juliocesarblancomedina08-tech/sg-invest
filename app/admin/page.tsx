@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -20,6 +19,8 @@ export default function AdminPage() {
 
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [userCount, setUserCount] = useState<number | null>(null);
+  const [countError, setCountError] = useState("");
 
   useEffect(() => {
     async function checkAdmin() {
@@ -37,6 +38,16 @@ export default function AdminPage() {
       }
 
       setIsAdmin(true);
+
+      const { data: countData, error: countErr } =
+        await supabase.rpc("admin_get_user_count");
+
+      if (countErr) {
+        setCountError("No se pudo obtener el total de usuarios.");
+      } else if (typeof countData === "number") {
+        setUserCount(countData);
+      }
+
       setLoading(false);
     }
 
@@ -45,6 +56,13 @@ export default function AdminPage() {
 
   if (loading) return <SkeletonLoader />;
   if (!isAdmin) return null;
+
+  const displayCount =
+    countError
+      ? "—"
+      : userCount === null
+        ? "..."
+        : userCount.toLocaleString("es-ES");
 
   return (
     <main
@@ -160,20 +178,24 @@ export default function AdminPage() {
                 fontSize: 40,
                 fontWeight: 900,
                 marginTop: 10,
-                color: "#3B82F6"
+                color: countError ? "#DC2626" : "#3B82F6"
               }}
             >
-              1,245
+              {displayCount}
             </div>
 
             <p
               style={{
                 margin: "5px 0 0 0",
                 fontSize: 12,
-                color: isDark ? "#A9B8CC" : "#64748b"
+                color: countError
+                  ? "#DC2626"
+                  : isDark
+                    ? "#A9B8CC"
+                    : "#64748b"
               }}
             >
-              Cuentas registradas en SG INVEST.
+              {countError || "Cuentas registradas en SG INVEST."}
             </p>
           </div>
 
@@ -285,4 +307,4 @@ export default function AdminPage() {
       </div>
     </main>
   );
-}
+            }
