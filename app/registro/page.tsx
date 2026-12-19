@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
+type RegisterStep = "register" | "verify";
+
 export default function RegisterPage() {
   const router = useRouter();
 
@@ -13,6 +15,9 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [code, setCode] = useState("");
+
+  const [step, setStep] = useState<RegisterStep>("register");
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -61,7 +66,6 @@ export default function RegisterPage() {
             username: cleanUsername,
             full_name: cleanUsername,
           },
-          emailRedirectTo: `${window.location.origin}/login`,
         },
       });
 
@@ -76,19 +80,93 @@ export default function RegisterPage() {
         return;
       }
 
+      setEmail(cleanEmail);
+      setStep("verify");
       setNotice(
-        "¡Registro realizado! Revisa tu correo electrónico para confirmar tu cuenta antes de iniciar sesión."
+        "Hemos enviado un código de 6 dígitos a tu correo electrónico. Revisa también la carpeta de spam."
       );
-
-      setUsername("");
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
     } catch {
       setError("Ocurrió un error al crear tu cuenta. Inténtalo nuevamente.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleVerify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setError("");
+    setNotice("");
+
+    if (!/^\d{6}$/.test(code)) {
+      setError("Introduce el código de verificación de 6 dígitos.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: code,
+        type: "signup",
+      });
+
+      if (verifyError) {
+        setError(
+          "El código no es válido o ha caducado. Comprueba el código o solicita uno nuevo."
+        );
+        return;
+      }
+
+      if (!data.session) {
+        setError(
+          "El correo fue verificado, pero no se pudo iniciar la sesión. Intenta iniciar sesión."
+        );
+        return;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } catch {
+      setError("No se pudo verificar el código. Inténtalo nuevamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendCode() {
+    setError("");
+    setNotice("");
+    setLoading(true);
+
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim().toLowerCase(),
+      });
+
+      if (resendError) {
+        setError(
+          "No se pudo reenviar el código. Espera un momento e inténtalo nuevamente."
+        );
+        return;
+      }
+
+      setCode("");
+      setNotice("Hemos enviado un nuevo código a tu correo electrónico.");
+    } catch {
+      setError("Ocurrió un error al reenviar el código.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function backToRegister() {
+    setStep("register");
+    setCode("");
+    setError("");
+    setNotice("");
   }
 
   const EyeOpen = () => (
@@ -203,9 +281,7 @@ export default function RegisterPage() {
             inset 0 0 30px rgba(0, 160, 255, .08);
         }
 
-        .register-brand {
-          text-align: center;
-        }
+        .register-brand { text-align: center; }
 
         .register-logo-space {
           width: 76px;
@@ -264,9 +340,7 @@ export default function RegisterPage() {
           background: linear-gradient(90deg, #00e5ff, transparent);
         }
 
-        .register-title span {
-          color: #00e5e5;
-        }
+        .register-title span { color: #00e5e5; }
 
         .register-field {
           margin-bottom: 14px;
@@ -287,9 +361,7 @@ export default function RegisterPage() {
           box-shadow: inset 0 0 12px rgba(0, 130, 255, .08);
         }
 
-        .register-input::placeholder {
-          color: #a9bddb;
-        }
+        .register-input::placeholder { color: #a9bddb; }
 
         .register-input:focus {
           border-color: #00f0ed;
@@ -510,101 +582,190 @@ export default function RegisterPage() {
           <p>SILVER COIN · SC</p>
         </header>
 
-        <h2 className="register-title">
-          CREAR <span>CUENTA</span>
-        </h2>
+        {step === "register" && (
+          <>
+            <h2 className="register-title">
+              CREAR <span>CUENTA</span>
+            </h2>
 
-        <form onSubmit={handleRegister}>
-          <div className="register-field">
-            <input
-              type="text"
-              className="register-input"
-              placeholder="Nombre de usuario"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              minLength={3}
-              maxLength={30}
-              required
-            />
-          </div>
+            <form onSubmit={handleRegister}>
+              <div className="register-field">
+                <input
+                  type="text"
+                  className="register-input"
+                  placeholder="Nombre de usuario"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  autoComplete="username"
+                  minLength={3}
+                  maxLength={30}
+                  required
+                />
+              </div>
 
-          <div className="register-field">
-            <input
-              type="email"
-              className="register-input"
-              placeholder="Correo electrónico"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              required
-            />
-          </div>
+              <div className="register-field">
+                <input
+                  type="email"
+                  className="register-input"
+                  placeholder="Correo electrónico"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
+                  required
+                />
+              </div>
 
-          <div className="register-field">
-            <input
-              type={showPassword ? "text" : "password"}
-              className="register-input"
-              placeholder="Contraseña (mínimo 8 caracteres)"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-              minLength={8}
-              required
-            />
+              <div className="register-field">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  className="register-input"
+                  placeholder="Contraseña (mínimo 8 caracteres)"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+
+                <button
+                  type="button"
+                  className="register-eye"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                >
+                  {showPassword ? <EyeOpen /> : <EyeClosed />}
+                </button>
+              </div>
+
+              <div className="register-field">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  className="register-input"
+                  placeholder="Confirmar contraseña"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  autoComplete="new-password"
+                  required
+                />
+
+                <button
+                  type="button"
+                  className="register-eye"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={
+                    showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
+                >
+                  {showConfirmPassword ? <EyeOpen /> : <EyeClosed />}
+                </button>
+              </div>
+
+              {error && <div className="register-error">{error}</div>}
+              {notice && <div className="register-notice">{notice}</div>}
+
+              <button
+                type="submit"
+                className="register-submit"
+                disabled={loading}
+              >
+                {loading ? "Enviando código..." : "CREAR MI CUENTA"}
+              </button>
+            </form>
+          </>
+        )}
+
+        {step === "verify" && (
+          <>
+            <h2 className="register-title">
+              VERIFICAR <span>CORREO</span>
+            </h2>
+
+            <p style={{
+              color: "#b9cce8",
+              fontSize: 13,
+              lineHeight: 1.6,
+              textAlign: "center",
+              marginBottom: 20,
+            }}>
+              Hemos enviado un código de 6 dígitos a:
+              <br />
+              <strong style={{ color: "#63eaff" }}>{email}</strong>
+            </p>
+
+            <form onSubmit={handleVerify}>
+              <div className="register-field">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  className="register-input"
+                  placeholder="Código de 6 dígitos"
+                  value={code}
+                  onChange={(event) =>
+                    setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  required
+                  style={{
+                    textAlign: "center",
+                    letterSpacing: 9,
+                    fontSize: 22,
+                    paddingLeft: 17,
+                  }}
+                />
+              </div>
+
+              {error && <div className="register-error">{error}</div>}
+              {notice && <div className="register-notice">{notice}</div>}
+
+              <button
+                type="submit"
+                className="register-submit"
+                disabled={loading}
+              >
+                {loading ? "Verificando..." : "VERIFICAR Y ACTIVAR CUENTA"}
+              </button>
+            </form>
 
             <button
               type="button"
-              className="register-eye"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+              className="register-submit"
+              onClick={handleResendCode}
+              disabled={loading}
+              style={{
+                background: "rgba(0, 30, 75, .8)",
+                marginTop: 12,
+              }}
             >
-              {showPassword ? <EyeOpen /> : <EyeClosed />}
+              REENVIAR CÓDIGO
             </button>
-          </div>
-
-          <div className="register-field">
-            <input
-              type={showConfirmPassword ? "text" : "password"}
-              className="register-input"
-              placeholder="Confirmar contraseña"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              autoComplete="new-password"
-              required
-            />
 
             <button
               type="button"
-              className="register-eye"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              aria-label={
-                showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-              }
+              className="register-login"
+              onClick={backToRegister}
+              style={{
+                width: "80%",
+                marginTop: 14,
+                cursor: "pointer",
+              }}
             >
-              {showConfirmPassword ? <EyeOpen /> : <EyeClosed />}
+              ← Volver al registro
             </button>
-          </div>
+          </>
+        )}
 
-          {error && <div className="register-error">{error}</div>}
-          {notice && <div className="register-notice">{notice}</div>}
+        {step === "register" && (
+          <>
+            <div className="register-divider">
+              ¿Ya tienes una cuenta?
+            </div>
 
-          <button
-            type="submit"
-            className="register-submit"
-            disabled={loading}
-          >
-            {loading ? "Creando cuenta..." : "CREAR MI CUENTA"}
-          </button>
-        </form>
-
-        <div className="register-divider">
-          ¿Ya tienes una cuenta?
-        </div>
-
-        <Link href="/login" className="register-login">
-          ← Volver al inicio de sesión
-        </Link>
+            <Link href="/login" className="register-login">
+              ← Volver al inicio de sesión
+            </Link>
+          </>
+        )}
 
         <footer className="register-footer">
           SG INVEST · Silver Coin (SC) · Simulación educativa
