@@ -25,8 +25,8 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-
   const [referralCode, setReferralCode] = useState("");
+  const [readyToContinue, setReadyToContinue] = useState(false);
 
   useEffect(() => {
     const ref = searchParams.get("ref")?.trim() || "";
@@ -36,11 +36,35 @@ export default function RegisterPage() {
     }
   }, [searchParams]);
 
+  // Completar la invitación usando el UUID real del invitador.
+  async function acceptInvitation(inviterId: string) {
+    if (!inviterId) return null;
+
+    const { error } = await supabase.rpc("sg_accept_invitation", {
+      p_inviter_id: inviterId,
+    });
+
+    if (error) {
+      console.error("Error al aceptar invitación:", error);
+      return error;
+    }
+
+    sessionStorage.removeItem("sg_pending_referral");
+    return null;
+  }
+
+  function goToDashboard() {
+    sessionStorage.removeItem("sg_pending_referral");
+    router.replace("/dashboard");
+    router.refresh();
+  }
+
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
     setNotice("");
+    setReadyToContinue(false);
 
     const cleanUsername = username.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -50,8 +74,8 @@ export default function RegisterPage() {
       return;
     }
 
-    if (cleanUsername.length >= 12) {
-      setError("El nombre de usuario debe tener menos de 12 caracteres.");
+    if (Array.from(cleanUsername).length > 11) {
+      setError("El nombre de usuario debe tener máximo 11 caracteres.");
       return;
     }
 
@@ -73,12 +97,13 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      // Comprobación previa del nombre exacto.
-      const { data: existingUsername, error: usernameError } = await supabase
-        .from("sg_profiles")
-        .select("id")
-        .eq("username", cleanUsername)
-        .maybeSingle();
+      // Comprobar que el nombre exacto no esté ocupado.
+      const { data: existingUsername, error: usernameError } =
+        await supabase
+          .from("sg_profiles")
+          .select("id")
+          .eq("username", cleanUsername)
+          .maybeSingle();
 
       if (usernameError) {
         setError("No se pudo comprobar el nombre de usuario.");
@@ -90,7 +115,9 @@ export default function RegisterPage() {
         return;
       }
 
-      // Comprobar que el código de invitación existe.
+      // Obtener el UUID del invitador mediante su public_id.
+      let inviterId = "";
+
       if (referralCode) {
         const { data: inviter, error: inviterError } = await supabase
           .from("sg_profiles")
@@ -103,30 +130,45 @@ export default function RegisterPage() {
           return;
         }
 
-        // Guardamos el código para recuperarlo después de verificar el correo.
-        sessionStorage.setItem("sg_pending_referral", referralCode);
+        inviterId = inviter.id;
+
+        // Guardamos el UUID para recuperarlo después del OTP.
+        sessionStorage.setItem("sg_pending_referral", inviterId);
       }
 
-      const { data, error: registerError } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: {
-          data: {
-            username: cleanUsername,
-            full_name: cleanUsername,
-            referral_code: referralCode || null,
+      const { data, error: registerError } =
+        await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              username: cleanUsername,
+              full_name: cleanUsername,
+              referral_code: referralCode || null,
+            },
           },
-        },
-      });
+        });
 
       if (registerError) {
         setError(registerError.message);
         return;
       }
 
+      // Si Supabase inicia sesión inmediatamente.
       if (data.session) {
-        router.replace("/dashboard");
-        router.refresh();
+        if (inviterId) {
+          const invitationError = await acceptInvitation(inviterId);
+
+          if (invitationError) {
+            setReadyToContinue(true);
+            setError(
+              "Tu cuenta fue creada, pero no se pudo completar la invitación. Puedes continuar y revisarlo después."
+            );
+            return;
+          }
+        }
+
+        goToDashboard();
         return;
       }
 
@@ -135,7 +177,8 @@ export default function RegisterPage() {
       setNotice(
         "Hemos enviado un código de 6 dígitos a tu correo electrónico. Revisa también la carpeta de spam."
       );
-    } catch {
+    } catch (err) {
+      console.error("Error en el registro:", err);
       setError("Ocurrió un error al crear tu cuenta. Inténtalo nuevamente.");
     } finally {
       setLoading(false);
@@ -147,6 +190,7 @@ export default function RegisterPage() {
 
     setError("");
     setNotice("");
+    setReadyToContinue(false);
 
     if (!/^\d{6}$/.test(code)) {
       setError("Introduce el código de verificación de 6 dígitos.");
@@ -156,11 +200,12 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(),
-        token: code,
-        type: "signup",
-      });
+      const { data, error: verifyError } =
+        await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: code,
+          type: "signup",
+        });
 
       if (verifyError) {
         setError(
@@ -176,27 +221,43 @@ export default function RegisterPage() {
         return;
       }
 
+      // Recuperar el UUID del usuario que envió la invitación.
       const savedReferral =
-        sessionStorage.getItem("sg_pending_referral") || referralCode;
+        sessionStorage.getItem("sg_pending_referral") || "";
 
-      // Mantener la referencia en los metadatos de la cuenta.
-      if (savedReferral) {
-        const { error: metadataError } = await supabase.auth.updateUser({
-          data: {
-            referral_code: savedReferral,
-          },
-        });
+      // Mantener también el código original en los metadatos.
+      if (referralCode) {
+        const { error: metadataError } =
+          await supabase.auth.updateUser({
+            data: {
+              referral_code: referralCode,
+            },
+          });
 
         if (metadataError) {
-          console.error("No se pudo guardar el código de invitación:", metadataError);
+          console.error(
+            "No se pudo guardar el código de invitación:",
+            metadataError
+          );
         }
       }
 
-      sessionStorage.removeItem("sg_pending_referral");
+      // Crear la amistad automáticamente.
+      if (savedReferral) {
+        const invitationError = await acceptInvitation(savedReferral);
 
-      router.replace("/dashboard");
-      router.refresh();
-    } catch {
+        if (invitationError) {
+          setReadyToContinue(true);
+          setError(
+            "Tu correo fue verificado y tu cuenta está activa, pero no se pudo completar la amistad automáticamente. Puedes continuar al panel."
+          );
+          return;
+        }
+      }
+
+      goToDashboard();
+    } catch (err) {
+      console.error("Error al verificar:", err);
       setError("No se pudo verificar el código. Inténtalo nuevamente.");
     } finally {
       setLoading(false);
@@ -734,13 +795,23 @@ export default function RegisterPage() {
               {error && <div className="register-error">{error}</div>}
               {notice && <div className="register-notice">{notice}</div>}
 
-              <button
-                type="submit"
-                className="register-submit"
-                disabled={loading}
-              >
-                {loading ? "Enviando código..." : "CREAR MI CUENTA"}
-              </button>
+              {readyToContinue ? (
+                <button
+                  type="button"
+                  className="register-submit"
+                  onClick={goToDashboard}
+                >
+                  CONTINUAR AL PANEL
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="register-submit"
+                  disabled={loading}
+                >
+                  {loading ? "Enviando código..." : "CREAR MI CUENTA"}
+                </button>
+              )}
             </form>
           </>
         )}
@@ -791,27 +862,39 @@ export default function RegisterPage() {
               {error && <div className="register-error">{error}</div>}
               {notice && <div className="register-notice">{notice}</div>}
 
-              <button
-                type="submit"
-                className="register-submit"
-                disabled={loading}
-              >
-                {loading ? "Verificando..." : "VERIFICAR Y ACTIVAR CUENTA"}
-              </button>
-            </form>
+              {readyToContinue ? (
+                <button
+                  type="button"
+                  className="register-submit"
+                  onClick={goToDashboard}
+                >
+                  CONTINUAR AL PANEL
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="submit"
+                    className="register-submit"
+                    disabled={loading}
+                  >
+                    {loading ? "Verificando..." : "VERIFICAR Y ACTIVAR CUENTA"}
+                  </button>
 
-            <button
-              type="button"
-              className="register-submit"
-              onClick={handleResendCode}
-              disabled={loading}
-              style={{
-                background: "rgba(0, 30, 75, .8)",
-                marginTop: 12,
-              }}
-            >
-              REENVIAR CÓDIGO
-            </button>
+                  <button
+                    type="button"
+                    className="register-submit"
+                    onClick={handleResendCode}
+                    disabled={loading}
+                    style={{
+                      background: "rgba(0, 30, 75, .8)",
+                      marginTop: 12,
+                    }}
+                  >
+                    REENVIAR CÓDIGO
+                  </button>
+                </>
+              )}
+            </form>
 
             <button
               type="button"
