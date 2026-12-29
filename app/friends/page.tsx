@@ -36,7 +36,12 @@ export default function FriendsPage() {
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
   const [myFriends, setMyFriends] = useState<FriendProfile[]>([]);
-  const [requestStatus, setRequestStatus] = useState<"none" | "sent" | "received" | "friends">("none");
+  const [requestStatus, setRequestStatus] = useState<
+    "none" | "sent" | "received" | "friends"
+  >("none");
+
+  const [inviteLink, setInviteLink] = useState("");
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -54,6 +59,19 @@ export default function FriendsPage() {
       }
 
       setUserId(user.id);
+
+      const { data: profile, error: profileError } = await supabase
+        .from("sg_profiles")
+        .select("public_id")
+        .eq("id", user.id)
+        .single();
+
+      if (!profileError && profile?.public_id && active) {
+        const link = new URL("/registro", window.location.origin);
+        link.searchParams.set("ref", profile.public_id);
+        setInviteLink(link.toString());
+      }
+
       await loadFriends(user.id);
 
       if (active) {
@@ -90,7 +108,7 @@ export default function FriendsPage() {
       const { data: profiles } = await supabase
         .from("sg_profiles")
         .select("id, username, avatar_url, equipped_badge_code")
-        .in("id", friendIds);
+        .in("id", [...new Set(friendIds)]);
 
       if (profiles) {
         setMyFriends(profiles as FriendProfile[]);
@@ -180,6 +198,51 @@ export default function FriendsPage() {
     setTimeout(() => setMessage(""), 3000);
   };
 
+  const copyInviteLink = async () => {
+    if (!inviteLink) {
+      setMessage("No se pudo generar tu enlace de invitación.");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setMessage("¡Enlace de invitación copiado!");
+    } catch {
+      setMessage("No se pudo copiar el enlace.");
+    }
+
+    setTimeout(() => setMessage(""), 3000);
+  };
+
+  const shareInviteLink = async () => {
+    if (!inviteLink) {
+      setMessage("No se pudo generar tu enlace de invitación.");
+      return;
+    }
+
+    if (!navigator.share) {
+      await copyInviteLink();
+      return;
+    }
+
+    setSharing(true);
+
+    try {
+      await navigator.share({
+        title: "Únete a SG INVEST",
+        text: "¡Te invito a unirte a SG INVEST! Regístrate mediante mi enlace.",
+        url: inviteLink,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        setMessage("No se pudo compartir el enlace.");
+        setTimeout(() => setMessage(""), 3000);
+      }
+    } finally {
+      setSharing(false);
+    }
+  };
+
   if (!ready) return <SkeletonLoader />;
 
   return (
@@ -234,11 +297,9 @@ export default function FriendsPage() {
               margin: "6px 0 0",
             }}
           >
-            Busca amigos o comparte tu código.
+            Busca amigos o invita personas mediante tu enlace.
           </p>
         </header>
-
-        {/* BUSCADOR */}
 
         <form
           onSubmit={handleSearch}
@@ -275,9 +336,7 @@ export default function FriendsPage() {
               type="text"
               placeholder="Buscar por ID"
               value={searchQuery}
-              onChange={(e) =>
-                setSearchQuery(e.target.value.toUpperCase())
-              }
+              onChange={(e) => setSearchQuery(e.target.value.toUpperCase())}
               style={{
                 width: "100%",
                 height: 52,
@@ -327,8 +386,6 @@ export default function FriendsPage() {
           </div>
         )}
 
-        {/* RESULTADO DE BÚSQUEDA */}
-
         {searchResult && (
           <div
             style={{
@@ -338,13 +395,7 @@ export default function FriendsPage() {
               marginBottom: 20,
             }}
           >
-            <h3
-              style={{
-                fontSize: 18,
-                fontWeight: 900,
-                margin: "0 0 15px 0",
-              }}
-            >
+            <h3 style={{ fontSize: 18, fontWeight: 900, margin: "0 0 15px 0" }}>
               Resultado de búsqueda
             </h3>
 
@@ -355,29 +406,19 @@ export default function FriendsPage() {
                 justifyContent: "space-between",
                 gap: 12,
                 padding: 15,
-                background: isDark
-                  ? "rgba(255,255,255,0.05)"
-                  : "#F8FAFC",
+                background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
                 borderRadius: 16,
                 flexWrap: "wrap",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 15,
-                  minWidth: 0,
-                }}
-              >
+              <div style={{ display: "flex", alignItems: "center", gap: 15, minWidth: 0 }}>
                 <div
                   style={{
                     width: 45,
                     height: 45,
                     flexShrink: 0,
                     borderRadius: "50%",
-                    background:
-                      "linear-gradient(135deg, #168aff, #0751d8)",
+                    background: "linear-gradient(135deg, #168aff, #0751d8)",
                     color: "#fff",
                     display: "grid",
                     placeItems: "center",
@@ -390,26 +431,14 @@ export default function FriendsPage() {
                     <img
                       src={searchResult.avatar_url}
                       alt="Avatar"
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
                     />
                   ) : (
                     searchResult.username?.charAt(0).toUpperCase()
                   )}
                 </div>
 
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-start",
-                    gap: 7,
-                    minWidth: 0,
-                  }}
-                >
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 7, minWidth: 0 }}>
                   <h4
                     style={{
                       margin: 0,
@@ -421,10 +450,7 @@ export default function FriendsPage() {
                   >
                     {searchResult.username}
                   </h4>
-
-                  <AchievementBadge
-                    code={searchResult.equipped_badge_code}
-                  />
+                  <AchievementBadge code={searchResult.equipped_badge_code} />
                 </div>
               </div>
 
@@ -435,8 +461,7 @@ export default function FriendsPage() {
                     padding: "10px 16px",
                     borderRadius: 12,
                     border: "none",
-                    background:
-                      "linear-gradient(135deg, #10B981, #047857)",
+                    background: "linear-gradient(135deg, #10B981, #047857)",
                     color: "#fff",
                     fontSize: 12,
                     fontWeight: 900,
@@ -448,45 +473,25 @@ export default function FriendsPage() {
               )}
 
               {requestStatus === "sent" && (
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: "#F59E0B",
-                  }}
-                >
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#F59E0B" }}>
                   Pendiente
                 </span>
               )}
 
               {requestStatus === "received" && (
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: "#10B981",
-                  }}
-                >
-                  Te envió sol.
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#10B981" }}>
+                  Te envió solicitud.
                 </span>
               )}
 
               {requestStatus === "friends" && (
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: "#168aff",
-                  }}
-                >
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#168aff" }}>
                   Amigos
                 </span>
               )}
             </div>
           </div>
         )}
-
-        {/* MIS AMIGOS */}
 
         <div
           style={{
@@ -496,29 +501,13 @@ export default function FriendsPage() {
             marginBottom: 20,
           }}
         >
-          <h3
-            style={{
-              fontSize: 18,
-              fontWeight: 900,
-              margin: "0 0 15px 0",
-            }}
-          >
+          <h3 style={{ fontSize: 18, fontWeight: 900, margin: "0 0 15px 0" }}>
             Mis Amigos
           </h3>
 
           {myFriends.length === 0 ? (
-            <div
-              style={{
-                padding: "30px 20px",
-                textAlign: "center",
-              }}
-            >
-              <p
-                style={{
-                  color: isDark ? "#A9B8CC" : "#64748b",
-                  fontSize: 13,
-                }}
-              >
+            <div style={{ padding: "30px 20px", textAlign: "center" }}>
+              <p style={{ color: isDark ? "#A9B8CC" : "#64748b", fontSize: 13 }}>
                 Aún no tienes amigos.
               </p>
             </div>
@@ -532,9 +521,7 @@ export default function FriendsPage() {
                     alignItems: "center",
                     gap: 15,
                     padding: "12px 15px",
-                    background: isDark
-                      ? "rgba(255,255,255,0.05)"
-                      : "#F8FAFC",
+                    background: isDark ? "rgba(255,255,255,0.05)" : "#F8FAFC",
                     borderRadius: 16,
                     flexWrap: "wrap",
                   }}
@@ -545,8 +532,7 @@ export default function FriendsPage() {
                       height: 45,
                       flexShrink: 0,
                       borderRadius: "50%",
-                      background:
-                        "linear-gradient(135deg, #168aff, #0751d8)",
+                      background: "linear-gradient(135deg, #168aff, #0751d8)",
                       color: "#fff",
                       display: "grid",
                       placeItems: "center",
@@ -559,11 +545,7 @@ export default function FriendsPage() {
                       <img
                         src={friend.avatar_url}
                         alt="Avatar"
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                        }}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
                       />
                     ) : (
                       friend.username?.charAt(0).toUpperCase()
@@ -590,10 +572,7 @@ export default function FriendsPage() {
                     >
                       {friend.username}
                     </span>
-
-                    <AchievementBadge
-                      code={friend.equipped_badge_code}
-                    />
+                    <AchievementBadge code={friend.equipped_badge_code} />
                   </div>
 
                   <Link
@@ -614,7 +593,7 @@ export default function FriendsPage() {
           )}
         </div>
 
-        {/* CÓDIGO DE INVITACIÓN */}
+        {/* ENLACE DE INVITACIÓN */}
 
         <div
           style={{
@@ -623,60 +602,78 @@ export default function FriendsPage() {
             padding: 24,
           }}
         >
-          <h3
+          <h3 style={{ fontSize: 18, fontWeight: 900, margin: 0 }}>
+            Tu enlace de invitación
+          </h3>
+
+          <p
             style={{
-              fontSize: 18,
-              fontWeight: 900,
-              margin: 0,
+              color: isDark ? "#A9B8CC" : "#64748b",
+              fontSize: 13,
+              lineHeight: 1.5,
+              margin: "10px 0 16px",
             }}
           >
-            Tu código de invitación
-          </h3>
+            Comparte tu enlace para invitar personas a SG INVEST.
+          </p>
 
           <div
             style={{
-              padding: 20,
+              padding: 16,
               borderRadius: 18,
               background: isDark ? "#111B29" : "#F0F6FF",
-              border: isDark
-                ? "2px dashed #39485E"
-                : "2px dashed #9AC2FF",
+              border: isDark ? "2px dashed #39485E" : "2px dashed #9AC2FF",
               color: isDark ? "#8BB8FF" : "#0751d8",
               textAlign: "center",
-              fontSize: 26,
-              fontWeight: 900,
-              letterSpacing: 3,
-              marginTop: 18,
+              fontSize: 14,
+              fontWeight: 800,
+              overflowWrap: "anywhere",
+              lineHeight: 1.6,
             }}
           >
-            {userId
-              ? `SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`
-              : "CARGANDO..."}
+            {inviteLink || "GENERANDO ENLACE..."}
           </div>
 
           <button
-            onClick={() => {
-              navigator.clipboard.writeText(
-                `SG${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`
-              );
-              setMessage("Código copiado");
-              setTimeout(() => setMessage(""), 3000);
-            }}
+            type="button"
+            onClick={copyInviteLink}
+            disabled={!inviteLink}
             style={{
               width: "100%",
-              marginTop: 20,
+              marginTop: 18,
               padding: 16,
               border: "none",
               borderRadius: 16,
-              background:
-                "linear-gradient(135deg, #168aff, #0751d8)",
+              background: "linear-gradient(135deg, #168aff, #0751d8)",
               color: "#ffffff",
               fontSize: 15,
               fontWeight: 900,
-              cursor: "pointer",
+              cursor: inviteLink ? "pointer" : "not-allowed",
+              opacity: inviteLink ? 1 : 0.6,
             }}
           >
-            Copiar código
+            ▣ Copiar enlace
+          </button>
+
+          <button
+            type="button"
+            onClick={shareInviteLink}
+            disabled={!inviteLink || sharing}
+            style={{
+              width: "100%",
+              marginTop: 12,
+              padding: 16,
+              border: isDark ? "1px solid #3979D8" : "1px solid #9AC2FF",
+              borderRadius: 16,
+              background: isDark ? "#111B29" : "#EAF3FF",
+              color: isDark ? "#8BB8FF" : "#0751d8",
+              fontSize: 15,
+              fontWeight: 900,
+              cursor: inviteLink ? "pointer" : "not-allowed",
+              opacity: inviteLink ? 1 : 0.6,
+            }}
+          >
+            ↗ {sharing ? "Compartiendo..." : "Compartir enlace"}
           </button>
         </div>
       </div>
