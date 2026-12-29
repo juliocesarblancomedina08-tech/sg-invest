@@ -1,22 +1,22 @@
 
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
 type RegisterStep = "register" | "verify";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [code, setCode] = useState("");
-
   const [step, setStep] = useState<RegisterStep>("register");
 
   const [showPassword, setShowPassword] = useState(false);
@@ -25,6 +25,16 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const [referralCode, setReferralCode] = useState("");
+
+  useEffect(() => {
+    const ref = searchParams.get("ref")?.trim() || "";
+
+    if (ref) {
+      setReferralCode(ref);
+    }
+  }, [searchParams]);
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,8 +50,13 @@ export default function RegisterPage() {
       return;
     }
 
-    if (cleanUsername.length < 3) {
-      setError("El nombre de usuario debe tener al menos 3 caracteres.");
+    if (cleanUsername.length >= 12) {
+      setError("El nombre de usuario debe tener menos de 12 caracteres.");
+      return;
+    }
+
+    if (/[\u0000-\u001F\u007F♧◇♡♤■□●○•°☆]/u.test(cleanUsername)) {
+      setError("El nombre contiene caracteres no permitidos.");
       return;
     }
 
@@ -58,6 +73,40 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
+      // Comprobación previa del nombre exacto.
+      const { data: existingUsername, error: usernameError } = await supabase
+        .from("sg_profiles")
+        .select("id")
+        .eq("username", cleanUsername)
+        .maybeSingle();
+
+      if (usernameError) {
+        setError("No se pudo comprobar el nombre de usuario.");
+        return;
+      }
+
+      if (existingUsername) {
+        setError("Ese nombre de usuario ya está ocupado.");
+        return;
+      }
+
+      // Comprobar que el código de invitación existe.
+      if (referralCode) {
+        const { data: inviter, error: inviterError } = await supabase
+          .from("sg_profiles")
+          .select("id")
+          .eq("public_id", referralCode)
+          .maybeSingle();
+
+        if (inviterError || !inviter) {
+          setError("El enlace de invitación no es válido.");
+          return;
+        }
+
+        // Guardamos el código para recuperarlo después de verificar el correo.
+        sessionStorage.setItem("sg_pending_referral", referralCode);
+      }
+
       const { data, error: registerError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
@@ -65,6 +114,7 @@ export default function RegisterPage() {
           data: {
             username: cleanUsername,
             full_name: cleanUsername,
+            referral_code: referralCode || null,
           },
         },
       });
@@ -125,6 +175,24 @@ export default function RegisterPage() {
         );
         return;
       }
+
+      const savedReferral =
+        sessionStorage.getItem("sg_pending_referral") || referralCode;
+
+      // Mantener la referencia en los metadatos de la cuenta.
+      if (savedReferral) {
+        const { error: metadataError } = await supabase.auth.updateUser({
+          data: {
+            referral_code: savedReferral,
+          },
+        });
+
+        if (metadataError) {
+          console.error("No se pudo guardar el código de invitación:", metadataError);
+        }
+      }
+
+      sessionStorage.removeItem("sg_pending_referral");
 
       router.replace("/dashboard");
       router.refresh();
@@ -588,6 +656,12 @@ export default function RegisterPage() {
               CREAR <span>CUENTA</span>
             </h2>
 
+            {referralCode && (
+              <div className="register-notice">
+                Has llegado mediante un enlace de invitación de SG INVEST.
+              </div>
+            )}
+
             <form onSubmit={handleRegister}>
               <div className="register-field">
                 <input
@@ -597,8 +671,7 @@ export default function RegisterPage() {
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                   autoComplete="username"
-                  minLength={3}
-                  maxLength={30}
+                  maxLength={11}
                   required
                 />
               </div>
@@ -652,9 +725,7 @@ export default function RegisterPage() {
                   type="button"
                   className="register-eye"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  aria-label={
-                    showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                  }
+                  aria-label={showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                 >
                   {showConfirmPassword ? <EyeOpen /> : <EyeClosed />}
                 </button>
@@ -680,13 +751,15 @@ export default function RegisterPage() {
               VERIFICAR <span>CORREO</span>
             </h2>
 
-            <p style={{
-              color: "#b9cce8",
-              fontSize: 13,
-              lineHeight: 1.6,
-              textAlign: "center",
-              marginBottom: 20,
-            }}>
+            <p
+              style={{
+                color: "#b9cce8",
+                fontSize: 13,
+                lineHeight: 1.6,
+                textAlign: "center",
+                marginBottom: 20,
+              }}
+            >
               Hemos enviado un código de 6 dígitos a:
               <br />
               <strong style={{ color: "#63eaff" }}>{email}</strong>
