@@ -1,16 +1,14 @@
-
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
 type RegisterStep = "register" | "verify";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -28,13 +26,16 @@ export default function RegisterPage() {
   const [referralCode, setReferralCode] = useState("");
   const [readyToContinue, setReadyToContinue] = useState(false);
 
+  // Leer el enlace de invitación sin usar useSearchParams.
+  // Esto evita el error de Suspense durante el build de Next.js.
   useEffect(() => {
-    const ref = searchParams.get("ref")?.trim() || "";
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref")?.trim() || "";
 
     if (ref) {
       setReferralCode(ref);
     }
-  }, [searchParams]);
+  }, []);
 
   // Completar la invitación usando el UUID real del invitador.
   async function acceptInvitation(inviterId: string) {
@@ -765,7 +766,9 @@ export default function RegisterPage() {
                   type="button"
                   className="register-eye"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-label={
+                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
                 >
                   {showPassword ? <EyeOpen /> : <EyeClosed />}
                 </button>
@@ -786,7 +789,11 @@ export default function RegisterPage() {
                   type="button"
                   className="register-eye"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  aria-label={showConfirmPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  aria-label={
+                    showConfirmPassword
+                      ? "Ocultar contraseña"
+                      : "Mostrar contraseña"
+                  }
                 >
                   {showConfirmPassword ? <EyeOpen /> : <EyeClosed />}
                 </button>
@@ -877,7 +884,9 @@ export default function RegisterPage() {
                     className="register-submit"
                     disabled={loading}
                   >
-                    {loading ? "Verificando..." : "VERIFICAR Y ACTIVAR CUENTA"}
+                    {loading
+                      ? "Verificando..."
+                      : "VERIFICAR Y ACTIVAR CUENTA"}
                   </button>
 
                   <button
