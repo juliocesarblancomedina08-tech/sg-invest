@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, FormEvent } from "react";
@@ -67,7 +66,7 @@ export default function FriendsPage() {
         .single();
 
       if (!profileError && profile?.public_id && active) {
-        const link = new URL("/registro", window.location.origin);
+        const link = new URL("https://sg-invest.vercel.app/registro");
         link.searchParams.set("ref", profile.public_id);
         setInviteLink(link.toString());
       }
